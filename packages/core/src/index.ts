@@ -1,0 +1,67 @@
+export {
+  COMPANION_FEET,
+  COMPANION_LOOK_DEFAULT,
+  COMPANION_LOOKS,
+  COMPANION_MOTIONS,
+  COMPANION_PREFS_DEFAULTS,
+  COMPANION_VIEWBOX,
+  normalizeLook,
+  PARROT_FEET,
+  PARROT_VIEWBOX,
+  type CompanionCorner,
+  type CompanionLook,
+  type CompanionMotion,
+  type CompanionPrefs,
+  type Point,
+} from './types.js';
+
+export {
+  approachPoint,
+  bezier,
+  bezierSlope,
+  clamp,
+  CROUCH_MS,
+  flightEase,
+  HOME_REST_MAX_MS,
+  HOME_REST_MIN_MS,
+  LAND_MS,
+  nextFacing,
+  phaseAt,
+  pitchFor,
+  planFlight,
+  restDelay,
+  sampleFlight,
+  TOP_REST_MAX_MS,
+  TOP_REST_MIN_MS,
+  type FlightPhase,
+  type FlightPlan,
+  type FlightSample,
+} from './flight.js';
+
+export {
+  CompanionEngine,
+  ParrotEngine,
+  type BirdAnchor,
+  type EngineElements,
+  type PerchName,
+} from './engine.js';
+
+export {
+  createCompanionPrefsStore,
+  defaultCompanionPrefsStore,
+  getCompanionPrefs,
+  parseCompanionPrefs,
+  setCompanionPrefs,
+  subscribeCompanionPrefs,
+  type CompanionPrefsStore,
+  type PrefsStorage,
+} from './prefs.js';
+
+export {
+  createHideRouteMatcher,
+  EXAMPLE_HIDE_ROUTE_PATTERN_LIST,
+  EXAMPLE_HIDE_ROUTE_PATTERNS,
+  isCompanionHiddenRoute,
+  type HideRouteMatcher,
+  type HideRoutePatterns,
+} from './hide-routes.js';

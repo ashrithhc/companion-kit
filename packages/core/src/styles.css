@@ -1,0 +1,608 @@
+/*
+ * Companion kit chrome: look tokens, perches, bird dock, and rig keyframes.
+ * Import via `@ashrithhc/companion-core/styles.css`.
+ *
+ * Host theme hooks (optional overrides):
+ *   --cp-host-edge, --cp-host-input-border, --cp-host-brand,
+ *   --cp-host-warn-bg, --cp-host-warn-fg, --cp-host-canvas
+ *
+ * Art is 100×120 user units, facing left, feet at (52, 88).
+ * Future themes (e.g. owl) add another [data-companion-look="…"] block.
+ */
+
+[data-companion-look='leaf'] {
+  --cp-body: #1f8a4c;
+  --cp-wing: #17703d;
+  --cp-wing-far: #0f5530;
+  --cp-belly: #48b170;
+  --cp-accent: #1d6fb8;
+  --cp-tail: #d9a21b;
+  --cp-crown: #f2c14e;
+  --cp-beak: #e4553b;
+  --cp-beak-low: #b13a25;
+  --cp-ring: #f6f1e4;
+  --cp-cheek: transparent;
+  --cp-line: rgba(5, 46, 22, 0.35);
+}
+[data-companion-look='midnight'] {
+  --cp-body: #27385f;
+  --cp-wing: #1c2a4c;
+  --cp-wing-far: #131d37;
+  --cp-belly: #ece3d2;
+  --cp-accent: #c8333f;
+  --cp-tail: #c8333f;
+  --cp-crown: #33487a;
+  --cp-beak: #2f3a58;
+  --cp-beak-low: #1b2238;
+  --cp-ring: #ece3d2;
+  --cp-cheek: #c8333f;
+  --cp-line: rgba(236, 227, 210, 0.22);
+}
+
+.cp-svg {
+  overflow: visible;
+  --cp-shadow: drop-shadow(0 5px 5px rgba(15, 23, 42, 0.16));
+}
+.dark .cp-svg,
+:root.dark .cp-svg,
+[data-theme='dark'] .cp-svg {
+  --cp-shadow: drop-shadow(0 0 0.6px rgba(236, 253, 245, 0.55)) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.55));
+}
+.cp-c-body {
+  fill: var(--cp-body);
+}
+.cp-c-wing {
+  fill: var(--cp-wing);
+}
+.cp-c-wing-far {
+  fill: var(--cp-wing-far);
+}
+.cp-c-belly {
+  fill: var(--cp-belly);
+}
+.cp-c-accent {
+  fill: var(--cp-accent);
+}
+.cp-c-tail {
+  fill: var(--cp-tail);
+}
+.cp-c-crown {
+  fill: var(--cp-crown);
+}
+.cp-c-beak {
+  fill: var(--cp-beak);
+}
+.cp-c-beak-low {
+  fill: var(--cp-beak-low);
+}
+.cp-c-ring {
+  fill: var(--cp-ring);
+}
+.cp-c-cheek {
+  fill: var(--cp-cheek);
+}
+.cp-c-ink {
+  fill: #0f172a;
+}
+.cp-c-glint {
+  fill: #ffffff;
+}
+.cp-c-feet {
+  fill: none;
+  stroke: #8a94a6;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.cp-c-line {
+  fill: none;
+  stroke: var(--cp-line);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+/* Perches: home in the bottom corner; top fades in only while the bird uses it. */
+.cp-perch {
+  position: fixed;
+  z-index: 39;
+  width: 58px;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(
+    var(--cp-host-edge, #e2e8f0),
+    var(--cp-host-input-border, #cbd5e1)
+  );
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+  pointer-events: none;
+}
+.cp-perch::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  width: 3px;
+  height: 10px;
+  transform: translateX(-50%);
+  border-radius: 0 0 2px 2px;
+  background: var(--cp-host-input-border, #cbd5e1);
+}
+.cp-perch-br {
+  right: calc(1.5rem + env(safe-area-inset-right, 0px));
+}
+.cp-perch-bl {
+  left: calc(1.5rem + env(safe-area-inset-left, 0px));
+}
+.cp-perch-home {
+  bottom: calc(1.4rem + env(safe-area-inset-bottom, 0px));
+}
+.cp-perch-top {
+  top: calc(8rem + env(safe-area-inset-top, 0px));
+  opacity: 0;
+  transform: scaleX(0.6);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+.cp-perch-top[data-shown='true'] {
+  opacity: 1;
+  transform: none;
+}
+@media (max-width: 640px) {
+  .cp-perch-home {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* The bird: fixed at 0,0 and moved by the engine's transform. */
+.cp-companion {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  top: 0;
+  width: 64px;
+  height: 77px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+}
+.cp-companion:focus-visible {
+  outline: 2px solid var(--cp-host-brand, #1a7a43);
+  outline-offset: 2px;
+}
+.cp-companion .cp-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: var(--cp-shadow);
+}
+.cp-halo {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.6);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--cp-host-brand, #1a7a43) 18%, transparent),
+    transparent
+  );
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    transform 0.25s;
+  pointer-events: none;
+}
+.cp-companion[data-pose='perched']:hover .cp-halo,
+.cp-companion[aria-expanded='true'][data-pose] .cp-halo {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.cp-badge {
+  position: absolute;
+  right: 4px;
+  top: 8px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--cp-host-warn-bg, #fffbeb);
+  color: var(--cp-host-warn-fg, #92400e);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px var(--cp-host-canvas, #f8fafc);
+}
+.cp-companion[data-pose='flying'] .cp-badge {
+  display: none;
+}
+
+/* Menu chrome (host can restyle via .cp-menu*) */
+.cp-menu {
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--cp-host-edge, #e2e8f0);
+  background: var(--cp-host-surface, #ffffff);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--cp-host-ink, #0f172a);
+}
+.cp-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cp-host-muted, #475569);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cp-menu-item:hover,
+.cp-menu-item-active {
+  background: var(--cp-host-canvas, #f8fafc);
+  color: var(--cp-host-ink, #0f172a);
+}
+.cp-menu-badge {
+  display: inline-flex;
+  min-width: 20px;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--cp-host-warn-bg, #fffbeb);
+  color: var(--cp-host-warn-fg, #92400e);
+  font-size: 12px;
+  font-weight: 600;
+}
+.cp-menu-sep {
+  margin: 4px 0;
+  border-top: 1px solid var(--cp-host-edge, #e2e8f0);
+}
+.cp-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.cp-restore {
+  font: inherit;
+  font-size: 14px;
+  color: var(--cp-host-muted, #475569);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cp-restore:hover {
+  color: var(--cp-host-ink, #0f172a);
+}
+
+/* Settings section (unstyled chrome — hosts wrap in their own card) */
+.cp-settings-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cp-settings-desc {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--cp-host-muted, #475569);
+}
+.cp-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cp-settings-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cp-host-input-border, #cbd5e1);
+  cursor: pointer;
+  padding: 0;
+}
+.cp-settings-switch-on {
+  background: var(--cp-host-brand, #1a7a43);
+}
+.cp-settings-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--cp-host-surface, #ffffff);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+  transition: left 0.15s;
+}
+.cp-settings-switch-on .cp-settings-knob {
+  left: 22px;
+}
+.cp-settings-fieldset {
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+.cp-settings-fieldset legend {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--cp-host-muted, #475569);
+}
+.cp-settings-looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cp-settings-look {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--cp-host-edge, #e2e8f0);
+  background: transparent;
+  color: var(--cp-host-muted, #475569);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.cp-settings-look-on {
+  border-color: var(--cp-host-brand, #1a7a43);
+  background: var(--cp-host-canvas, #f8fafc);
+  color: var(--cp-host-ink, #0f172a);
+}
+.cp-settings-motions {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--cp-host-edge, #e2e8f0);
+  background: var(--cp-host-canvas, #f8fafc);
+}
+.cp-settings-motion {
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--cp-host-muted, #475569);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.cp-settings-motion-on {
+  background: var(--cp-host-surface, #ffffff);
+  color: var(--cp-host-ink, #0f172a);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.cp-settings-hint {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--cp-host-subtle, #64748b);
+}
+
+/* Poses */
+.cp-flying {
+  display: none;
+}
+.cp-companion[data-pose='flying'] .cp-flying {
+  display: inline;
+}
+.cp-companion[data-pose='flying'] .cp-perched {
+  display: none;
+}
+
+/* Rig pivots (user units) */
+.cp-bird,
+.cp-torso,
+.cp-head-look,
+.cp-head-anim,
+.cp-lid,
+.cp-tail,
+.cp-wing-near,
+.cp-wing-far {
+  transform-box: view-box;
+}
+.cp-bird {
+  transform-origin: 52px 76px;
+}
+.cp-companion:not([data-pose='flying']) .cp-bird {
+  transition: transform 0.32s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.cp-torso {
+  transform-origin: 52px 86px;
+}
+.cp-head-look,
+.cp-head-anim {
+  transform-origin: 50px 42px;
+}
+.cp-head-look {
+  transform: rotate(var(--cp-look, 0deg));
+  transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.cp-pupil {
+  transform: translate(var(--cp-px, 0px), var(--cp-py, 0px));
+  transition: transform 0.18s ease-out;
+}
+.cp-lid {
+  transform-origin: 42px 21px;
+  transform: scaleY(0);
+}
+.cp-tail {
+  transform-origin: 64px 80px;
+}
+.cp-wing-near,
+.cp-wing-far {
+  transform-origin: 56px 55px;
+}
+.cp-wing-far {
+  transform: translate(5px, -2px);
+}
+
+/* Idle life (perched, motion allowed) */
+.cp-companion:not([data-motion='still'])[data-pose='perched'] .cp-torso {
+  animation: cp-breathe 3.6s ease-in-out infinite;
+}
+.cp-companion.cp-blink .cp-lid {
+  animation: cp-blink 0.17s ease-in-out;
+}
+.cp-companion.cp-tilt .cp-head-anim {
+  animation: cp-tilt 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.cp-companion.cp-ruffle[data-pose='perched'] .cp-torso {
+  animation: cp-ruffle 0.55s ease-in-out;
+}
+.cp-companion.cp-flick .cp-tail {
+  animation: cp-flick 0.45s ease-out;
+}
+.cp-companion.cp-crouch .cp-bird {
+  animation: cp-crouch 0.15s ease-in forwards;
+}
+.cp-companion.cp-land .cp-bird {
+  animation: cp-land 0.36s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.cp-companion.cp-hop .cp-bird {
+  animation: cp-hop 0.32s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+/* Flight */
+.cp-companion.cp-flapping .cp-wing-near {
+  animation: cp-flap 0.24s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.cp-companion.cp-flapping .cp-wing-far {
+  animation: cp-flap-far 0.24s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.cp-companion.cp-gliding .cp-wing-near {
+  transform: scaleY(0.38);
+  transition: transform 0.15s;
+}
+.cp-companion.cp-gliding .cp-wing-far {
+  transform: translate(5px, -2px) scaleY(0.3);
+  transition: transform 0.15s;
+}
+.cp-companion.cp-flaring .cp-wing-near {
+  transform: scaleY(1.05) rotate(-12deg);
+  transition: transform 0.12s;
+}
+.cp-companion.cp-flaring .cp-wing-far {
+  transform: translate(5px, -2px) scaleY(0.95) rotate(-12deg);
+  transition: transform 0.12s;
+}
+
+@keyframes cp-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.012, 1.022);
+  }
+}
+@keyframes cp-blink {
+  0%,
+  100% {
+    transform: scaleY(0);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@keyframes cp-tilt {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  18%,
+  70% {
+    transform: rotate(-14deg) translateY(-1px);
+  }
+}
+@keyframes cp-ruffle {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.07, 0.97);
+  }
+  40% {
+    transform: scale(0.97, 1.03) rotate(1.5deg);
+  }
+  60% {
+    transform: scale(1.04, 0.99) rotate(-1.5deg);
+  }
+}
+@keyframes cp-flick {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(9deg);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+}
+@keyframes cp-crouch {
+  to {
+    transform: scale(1.06, 0.88);
+  }
+}
+@keyframes cp-land {
+  0% {
+    transform: scale(1.08, 0.86);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+@keyframes cp-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-6px) scale(0.98, 1.03);
+  }
+}
+@keyframes cp-flap {
+  0%,
+  100% {
+    transform: scaleY(1) skewX(0);
+  }
+  45% {
+    transform: scaleY(-0.72) skewX(-10deg);
+  }
+}
+@keyframes cp-flap-far {
+  0%,
+  100% {
+    transform: translate(5px, -2px) scaleY(0.92);
+  }
+  45% {
+    transform: translate(5px, -2px) scaleY(-0.55) skewX(-8deg);
+  }
+}

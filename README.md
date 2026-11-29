@@ -1,1 +1,147 @@
 # companion-kit
+
+Reusable **companion** chrome: a small corner guide with flight motion, look themes, and an injectable action menu.
+
+Extracted from [ParrotMail](https://github.com/ashrithhc/ParrotMail) (`web/lib/companion/*` on `ahc/nov26`). Product nav, session, and hide-routes stay in the host.
+
+## Packages
+
+| Package | Role |
+|---|---|
+| [`@ashrithhc/companion-core`](packages/core) | Flight maths, `CompanionEngine`, prefs store, hide-route helpers, CSS |
+| [`@ashrithhc/companion-react`](packages/react) | `CompanionHost`, SVG rig / avatar, settings section, dialogue stub |
+
+## Install
+
+```bash
+npm install @ashrithhc/companion-core @ashrithhc/companion-react
+```
+
+Import the CSS once in your app shell:
+
+```ts
+import '@ashrithhc/companion-core/styles.css';
+```
+
+Optional host theme hooks (map to your design tokens):
+
+```css
+:root {
+  --cp-host-brand: #1a7a43;
+  --cp-host-edge: #e2e8f0;
+  --cp-host-canvas: #f8fafc;
+  --cp-host-surface: #ffffff;
+  --cp-host-ink: #0f172a;
+  --cp-host-muted: #475569;
+  --cp-host-warn-bg: #fffbeb;
+  --cp-host-warn-fg: #92400e;
+}
+```
+
+## Mount
+
+```tsx
+import {
+  CompanionHost,
+  CompanionRestoreChip,
+  createCompanionPrefsStore,
+  createHideRouteMatcher,
+  EXAMPLE_HIDE_ROUTE_PATTERNS,
+} from '@ashrithhc/companion-react';
+
+const prefs = createCompanionPrefsStore({ key: 'myapp.companion' });
+const isHidden = createHideRouteMatcher(EXAMPLE_HIDE_ROUTE_PATTERNS); // or your own
+
+function Shell({ pathname, navigate }: { pathname: string; navigate: (href: string) => void }) {
+  return (
+    <>
+      <div style={{ position: 'fixed', bottom: 12, left: 16, zIndex: 30 }}>
+        <CompanionRestoreChip prefsStore={prefs} />
+      </div>
+      <CompanionHost
+        mode="signed-in"
+        prefsStore={prefs}
+        hidden={isHidden(pathname)}
+        waitingCount={0}
+        onNavigate={navigate}
+        getMenuItems={() => [
+          { href: '/dashboard', label: 'Dashboard' },
+          { href: '/settings', label: 'Settings' },
+        ]}
+        // Or: actionProvider={{ getMenuItems: (ctx) => [...] }}
+        // Next.js: renderLink={({ href, children, ...rest }) => <Link href={href} {...rest}>{children}</Link>}
+      />
+    </>
+  );
+}
+```
+
+**Do not** put product routes inside the kit. Pass `getMenuItems` / `ActionProvider` from the same IA source as your sidebar.
+
+## Themes (looks)
+
+Today: parrot looks **Leaf** and **Midnight** via `[data-companion-look]` CSS variables.
+
+Later: add e.g. `owl` by extending `CompanionLook` in core and a matching CSS block — the host picks `look` / prefs without changing the engine.
+
+Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
+
+## Dialogue skill (optional, off by default)
+
+```ts
+import { createDialogueSkill } from '@ashrithhc/companion-react';
+
+const dialogue = createDialogueSkill({
+  enabled: false, // must opt in
+  endpoint: '/v1/companion/chat',
+  transport: {
+    async send(message) {
+      const res = await fetch('/v1/companion/chat', {
+        method: 'POST',
+        body: JSON.stringify({ message }),
+      });
+      return (await res.json()).reply;
+    },
+  },
+});
+```
+
+The bird UI does **not** call dialogue unless you wire it in the host.
+
+## What the host still owns (ParrotMail glue)
+
+Keep these outside the package:
+
+- Layout mounts (`(app)`, `(public)`, auth shell, `/status`)
+- `nav.ts` → `getMenuItems` / `filterNavGroups`
+- Session + `/v1/me` (role, `features.parrots`) — former `PublicCompanionHost`
+- Product hide-route denylist (compose / sign / ink)
+- Waiting badge count from errands summary
+- Next.js `Link` / `router.push` via `renderLink` + `onNavigate`
+- Prefs storage key (`parrotmail.companion`)
+- Mapping `--pm-*` tokens → `--cp-host-*`
+
+## Publishing
+
+1. Bump `version` in `packages/core` and `packages/react` (keep them in lockstep for v0).
+2. `npm run build && npm test`
+3. From each package (or with `npm publish -w …`):
+
+   ```bash
+   npm publish -w @ashrithhc/companion-core --access public
+   npm publish -w @ashrithhc/companion-react --access public
+   ```
+
+Until packages are on npm, ParrotMail can depend on a git subdirectory or a local `file:` / workspace link.
+
+## Develop
+
+```bash
+npm install
+npm test
+npm run build
+```
+
+## Source provenance
+
+Ported from ParrotMail `ahc/nov26` companion modules (`flight`, `engine`, `avatar`, `prefs`, `hide-routes`, React chrome, `.cp-*` CSS). Next-specific imports and hard-coded nav were removed from the library surface.

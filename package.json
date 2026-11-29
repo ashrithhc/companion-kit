@@ -1,0 +1,21 @@
+{
+  "name": "companion-kit",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Reusable companion framework (flight engine + React host).",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @ashrithhc/companion-core && npm run build -w @ashrithhc/companion-react",
+    "test": "npm run test -w @ashrithhc/companion-core",
+    "typecheck": "npm run typecheck -w @ashrithhc/companion-core && npm run typecheck -w @ashrithhc/companion-react"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashrithhc/companion-kit.git"
+  },
+  "license": "MIT",
+  "author": "Ashrith H C"
+}
