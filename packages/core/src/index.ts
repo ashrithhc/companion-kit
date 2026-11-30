@@ -11,13 +11,32 @@ export {
   OWL_LOOKS,
   PARROT_FEET,
   PARROT_VIEWBOX,
+  type BirdLook,
   type CompanionCorner,
   type CompanionLook,
+  type SpeciesLook,
   type CompanionMotion,
   type CompanionPrefs,
   type OwlLook,
   type Point,
 } from './types.js';
+
+export {
+  ALL_COMPANION_LOOK_IDS,
+  COMPANION_SPECIES,
+  COMPANION_SPECIES_IDS,
+  defaultLookFor,
+  getSpecies,
+  isCompanionLook,
+  pickIdle,
+  speciesForLook,
+  type CompanionSpecies,
+  type IdlePulse,
+  type Locomotion,
+  type SpeciesId,
+} from './species.js';
+
+export { planTrip, type TripPhase, type TripPlan, type TripSample } from './locomotion.js';
 
 export {
   createCompanionCueBus,
