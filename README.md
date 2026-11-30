@@ -78,9 +78,24 @@ function Shell({ pathname, navigate }: { pathname: string; navigate: (href: stri
 
 **Do not** put product routes inside the kit. Pass `getMenuItems` / `ActionProvider` from the same IA source as your sidebar.
 
-## Themes (looks)
+## Avatars & looks
 
-Parrot: **Leaf**, **Midnight**. Owl: **Night** (Bhavishya default), **Lapis**, **Lamp**.
+A look picks the avatar ("species") and its colours; the species decides how it moves.
+
+| Avatar | Looks | Moves by |
+|---|---|---|
+| Parrot | **Leaf**, **Midnight** | flying |
+| Owlet | **Night** (Bhavishya default), **Lapis**, **Lamp** | flying |
+| Raven | **Ink**, **Frost** | flying, heavier wingbeats |
+| Hummingbird | **Emerald**, **Amethyst** | hover and dart |
+| Guru | **Saffron**, **Dusk** | levitating |
+| Lantern | **Ember**, **Jade** | levitating, glowing |
+| Wind hat | **Tweed**, **Moss** | whipping through the wind with a tumble |
+| Paper plane | **Note**, **Sticky** | thrown, stalls, nose-dives |
+| Spider | **Plum**, **Mint** | crawls the top rail, drops on a thread |
+| Dice | **Ivory**, **Onyx** | tumbling hops, lands on a new face |
+
+Offer the avatar picker in settings with `<CompanionSettingsSection species={COMPANION_SPECIES_IDS} />` (or a subset). Without `species` it shows the original flat look list. Details: [docs/species-and-locomotion.md](docs/species-and-locomotion.md).
 
 Looks are `[data-companion-look]` CSS tokens; owl looks switch to the owl SVG rig. Pass `defaults: { look: 'night' }` / `OWL_LOOKS` in settings for owl hosts.
 
