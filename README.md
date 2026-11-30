@@ -86,6 +86,24 @@ Later: add e.g. `owl` by extending `CompanionLook` in core and a matching CSS bl
 
 Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
 
+## Perches (landing places)
+
+By default the host paints the classic **home** (bottom corner) and **top** rails. Register more (or replace those) via `perches`:
+
+```tsx
+<CompanionHost
+  prefsStore={prefs}
+  perches={[
+    { id: 'dock', target: dockRef },          // RefObject
+    { id: 'hero', target: '#hero-rail' },     // selector
+    // { id: 'home', target: customHomeEl, home: true }, // replace kit home
+  ]}
+  // ...
+/>
+```
+
+In `lively` mode the bird rests longest on the home perch and visits the others. Perched idle includes look-around, wing fidget, and hops; a click/tap plays a short startle / wave / flap reaction (skipped when motion is `still` / reduced-motion).
+
 ## Dialogue skill (optional, off by default)
 
 ```ts
