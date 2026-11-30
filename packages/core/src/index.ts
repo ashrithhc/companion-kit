@@ -53,9 +53,26 @@ export {
   CompanionEngine,
   ParrotEngine,
   type BirdAnchor,
+  type ClickReaction,
   type EngineElements,
   type PerchName,
 } from './engine.js';
+
+export {
+  buildPerchRegistry,
+  createDefaultPerchDefs,
+  DEFAULT_HOME_PERCH_ID,
+  DEFAULT_PERCH_IDS,
+  DEFAULT_TOP_PERCH_ID,
+  mergePerchDefs,
+  pickNextPerch,
+  restDelayFor,
+  setPerchShown,
+  type CompanionPerch,
+  type CompanionPerchDef,
+  type PerchId,
+  type PerchRegistry,
+} from './perches.js';
 
 export {
   createCompanionPrefsStore,

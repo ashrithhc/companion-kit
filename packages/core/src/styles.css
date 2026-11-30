@@ -676,6 +676,33 @@
 .cp-companion.cp-hop .cp-bird {
   animation: cp-hop 0.32s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
+.cp-companion.cp-look-around .cp-head-anim {
+  animation: cp-look-around 1.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.cp-companion.cp-wing-fidget[data-pose='perched'] .cp-wing-near {
+  animation: cp-wing-fidget 0.65s ease-in-out;
+}
+.cp-companion.cp-wing-fidget[data-pose='perched'] .cp-wing-far {
+  animation: cp-wing-fidget-far 0.65s ease-in-out;
+}
+.cp-companion.cp-startle .cp-bird {
+  animation: cp-startle 0.4s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.cp-companion.cp-wave .cp-wing-near {
+  animation: cp-wave 0.65s ease-in-out;
+}
+.cp-companion.cp-wave .cp-head-anim {
+  animation: cp-wave-head 0.65s ease-in-out;
+}
+.cp-companion.cp-flap-react[data-pose='perched'] .cp-wing-near {
+  animation: cp-flap-react 0.5s cubic-bezier(0.45, 0, 0.55, 1);
+}
+.cp-companion.cp-flap-react[data-pose='perched'] .cp-wing-far {
+  animation: cp-flap-react-far 0.5s cubic-bezier(0.45, 0, 0.55, 1);
+}
+.cp-companion.cp-flap-react[data-pose='perched'] .cp-bird {
+  animation: cp-hop 0.5s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
 
 /* Flight */
 .cp-companion.cp-flapping .cp-wing-near {
@@ -776,6 +803,113 @@
   }
   40% {
     transform: translateY(-6px) scale(0.98, 1.03);
+  }
+}
+@keyframes cp-look-around {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  22% {
+    transform: rotate(12deg) translateX(-1px);
+  }
+  55% {
+    transform: rotate(-16deg) translateX(1px);
+  }
+  78% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes cp-wing-fidget {
+  0%,
+  100% {
+    transform: scaleY(1) rotate(0);
+  }
+  30% {
+    transform: scaleY(0.55) rotate(-18deg);
+  }
+  55% {
+    transform: scaleY(0.85) rotate(8deg);
+  }
+  75% {
+    transform: scaleY(0.5) rotate(-10deg);
+  }
+}
+@keyframes cp-wing-fidget-far {
+  0%,
+  100% {
+    transform: translate(5px, -2px) scaleY(0.92);
+  }
+  30% {
+    transform: translate(5px, -2px) scaleY(0.45) rotate(-12deg);
+  }
+  55% {
+    transform: translate(5px, -2px) scaleY(0.75) rotate(6deg);
+  }
+  75% {
+    transform: translate(5px, -2px) scaleY(0.4) rotate(-8deg);
+  }
+}
+@keyframes cp-startle {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  25% {
+    transform: translateY(-10px) scale(0.96, 1.06);
+  }
+  55% {
+    transform: translateY(-4px) scale(1.04, 0.96);
+  }
+}
+@keyframes cp-wave {
+  0%,
+  100% {
+    transform: scaleY(1) rotate(0);
+  }
+  20%,
+  60% {
+    transform: scaleY(0.7) rotate(-28deg);
+  }
+  40%,
+  80% {
+    transform: scaleY(0.85) rotate(12deg);
+  }
+}
+@keyframes cp-wave-head {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  40% {
+    transform: rotate(-10deg);
+  }
+  70% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes cp-flap-react {
+  0%,
+  100% {
+    transform: scaleY(1) skewX(0);
+  }
+  35% {
+    transform: scaleY(-0.65) skewX(-8deg);
+  }
+  70% {
+    transform: scaleY(0.4) skewX(4deg);
+  }
+}
+@keyframes cp-flap-react-far {
+  0%,
+  100% {
+    transform: translate(5px, -2px) scaleY(0.92);
+  }
+  35% {
+    transform: translate(5px, -2px) scaleY(-0.5) skewX(-6deg);
+  }
+  70% {
+    transform: translate(5px, -2px) scaleY(0.35);
   }
 }
 @keyframes cp-flap {

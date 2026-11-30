@@ -41,14 +41,14 @@ export function normalizeLook(value: unknown, fallback: CompanionLook = COMPANIO
 export type CompanionCorner = 'br' | 'bl';
 
 /**
- * lively: idles, and now and then flies to the top perch and back.
- * calm:   idles on its perch and never takes off on its own.
+ * lively: idles, and now and then flies among registered perches (home-biased).
+ * calm:   idles on its home perch and never takes off on its own.
  * still:  a plain icon, no animation (also forced by prefers-reduced-motion).
  */
 export type CompanionMotion = 'lively' | 'calm' | 'still';
 
 export const COMPANION_MOTIONS: { id: CompanionMotion; label: string; hint: string }[] = [
-  { id: 'lively', label: 'Lively', hint: 'Idles, and now and then flies to the top of the page and back.' },
+  { id: 'lively', label: 'Lively', hint: 'Idles, and now and then flies to other perches and back home.' },
   { id: 'calm', label: 'Calm', hint: 'Idles on its perch and stays put.' },
   { id: 'still', label: 'Still', hint: 'A plain icon in the corner. No animation.' },
 ];
