@@ -3,7 +3,11 @@
 import {
   COMPANION_LOOKS,
   COMPANION_MOTIONS,
+  COMPANION_SPECIES,
+  defaultLookFor,
+  speciesForLook,
   type CompanionLook,
+  type SpeciesId,
   type CompanionPrefs,
   type CompanionPrefsStore,
   defaultCompanionPrefsStore,
@@ -28,6 +32,12 @@ export type CompanionSettingsLabels = {
   statusOn?: string;
   statusOff?: string;
   lookLegend?: string;
+  /** Legend for the avatar picker (only shown when `species` is passed). */
+  speciesLegend?: string;
+  /** Optional overrides for species labels by id. */
+  speciesLabels?: Partial<Record<SpeciesId, string>>;
+  /** Optional overrides for look labels by id. */
+  lookLabels?: Partial<Record<CompanionLook, string>>;
   motionLegend?: string;
   reducedMotionNote?: string;
   /** Optional overrides for motion option labels/hints by id. */
@@ -40,8 +50,13 @@ export function CompanionSettingsSection({
   className = 'cp-settings',
   title = 'Companion',
   description = 'A small guide in the corner with shortcuts. Saved in this browser for now.',
-  /** Restrict look picker (e.g. OWL_LOOKS for Bhavishya). Defaults to all kit looks. */
+  /** Restrict look picker (e.g. OWL_LOOKS for Bhavishya). Defaults to the bird looks. */
   looks = COMPANION_LOOKS,
+  /**
+   * Offer these avatars (e.g. COMPANION_SPECIES_IDS). When set, Settings shows
+   * an avatar picker and then the chosen avatar's looks; `looks` is ignored.
+   */
+  species,
   labels = {},
 }: {
   prefsStore?: CompanionPrefsStore;
@@ -49,6 +64,7 @@ export function CompanionSettingsSection({
   title?: string;
   description?: string;
   looks?: readonly { id: CompanionLook; label: string }[];
+  species?: readonly SpeciesId[];
   labels?: CompanionSettingsLabels;
 }) {
   const [prefs, setPrefs] = useState<CompanionPrefs | null>(null);
@@ -63,6 +79,9 @@ export function CompanionSettingsSection({
   const statusOn = labels.statusOn ?? 'Companion is on.';
   const statusOff = labels.statusOff ?? 'Companion is hidden.';
   const lookLegend = labels.lookLegend ?? 'Look';
+  const speciesLegend = labels.speciesLegend ?? 'Companion';
+  const current = speciesForLook(prefs.look);
+  const lookOptions = species?.length ? current.looks : looks;
   const motionLegend = labels.motionLegend ?? 'Motion';
   const reducedNote =
     labels.reducedMotionNote ?? ' Your device asks for reduced motion, so it stays still anyway.';
@@ -84,10 +103,34 @@ export function CompanionSettingsSection({
         </button>
         <span className="cp-settings-status">{prefs.visible ? statusOn : statusOff}</span>
       </div>
+      {species?.length ? (
+        <fieldset className="cp-settings-fieldset">
+          <legend>{speciesLegend}</legend>
+          <div className="cp-settings-looks">
+            {species.map((id) => {
+              const selected = current.id === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={selected}
+                  className={`cp-settings-look${selected ? ' cp-settings-look-on' : ''}`}
+                  onClick={() => {
+                    if (!selected) prefsStore.set({ look: defaultLookFor(id) });
+                  }}
+                >
+                  <CompanionAvatar look={selected ? prefs.look : defaultLookFor(id)} size={40} />
+                  <span>{labels.speciesLabels?.[id] ?? COMPANION_SPECIES[id].label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
       <fieldset className="cp-settings-fieldset">
         <legend>{lookLegend}</legend>
         <div className="cp-settings-looks">
-          {looks.map((opt) => {
+          {lookOptions.map((opt) => {
             const selected = prefs.look === opt.id;
             return (
               <button
@@ -98,7 +141,7 @@ export function CompanionSettingsSection({
                 onClick={() => prefsStore.set({ look: opt.id })}
               >
                 <CompanionAvatar look={opt.id} size={40} />
-                <span>{opt.label}</span>
+                <span>{labels.lookLabels?.[opt.id] ?? opt.label}</span>
               </button>
             );
           })}

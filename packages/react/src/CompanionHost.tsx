@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  COMPANION_LOOK_DEFAULT,
   CompanionEngine,
   createDefaultPerchDefs,
   DEFAULT_HOME_PERCH_ID,
@@ -15,6 +16,7 @@ import {
   type PerchId,
   createCompanionPrefsStore,
   defaultCompanionPrefsStore,
+  speciesForLook,
 } from '@ashrithhc/companion-core';
 import {
   useCallback,
@@ -78,6 +80,7 @@ export type CompanionHostProps = {
   waitingCount?: number;
   /**
    * Force a look (e.g. guests always Leaf). When omitted, prefs.look is used.
+   * The look also picks the species (parrot, owl, guru, …) and how it moves.
    */
   look?: CompanionLook;
   /** Prefs store; default is `companion.prefs`. Pass a product-scoped key. */
@@ -242,6 +245,10 @@ export function CompanionHost({
   const shown = mounted && !!prefs?.visible && !hidden;
   const motion: CompanionMotion = reducedMotion ? 'still' : (prefs?.motion ?? 'lively');
   const corner = prefs?.corner ?? 'br';
+  const look: CompanionLook = lookProp ?? prefs?.look ?? COMPANION_LOOK_DEFAULT;
+  const species = speciesForLook(look).id;
+  const speciesRef = useRef(species);
+  speciesRef.current = species;
   const motionRef = useRef(motion);
   motionRef.current = motion;
   const cornerRef = useRef(corner);
@@ -279,6 +286,7 @@ export function CompanionHost({
         corner: cornerRef.current,
         motion: motionRef.current,
         perchDefs,
+        species: speciesRef.current,
         onSettle: (a) => placeMenu(a),
       },
     );
@@ -296,6 +304,10 @@ export function CompanionHost({
   useEffect(() => {
     engineRef.current?.setCorner(corner);
   }, [corner]);
+
+  useEffect(() => {
+    engineRef.current?.setSpecies(species);
+  }, [species]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -350,8 +362,6 @@ export function CompanionHost({
     setOpen(false);
     prefsStore.set({ visible: false });
   };
-
-  const look: CompanionLook = lookProp ?? prefs.look;
 
   const selectItem = (item: CompanionMenuItem) => {
     setOpen(false);

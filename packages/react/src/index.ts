@@ -20,6 +20,8 @@ export {
   type CompanionLook,
 } from './avatar.js';
 
+export { SPECIES_RIGS } from './rigs/index.js';
+
 export {
   CompanionHost,
   CompanionParrot,
@@ -45,7 +47,13 @@ export {
 export {
   CompanionEngine,
   ParrotEngine,
+  ALL_COMPANION_LOOK_IDS,
   COMPANION_FEET,
+  COMPANION_SPECIES,
+  COMPANION_SPECIES_IDS,
+  defaultLookFor,
+  getSpecies,
+  speciesForLook,
   COMPANION_MOTIONS,
   COMPANION_PREFS_DEFAULTS,
   COMPANION_VIEWBOX,
@@ -74,4 +82,7 @@ export {
   type HideRoutePatterns,
   type OwlLook,
   type PerchId,
+  type CompanionSpecies,
+  type Locomotion,
+  type SpeciesId,
 } from '@ashrithhc/companion-core';
