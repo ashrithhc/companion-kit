@@ -39,6 +39,50 @@
   --cp-line: rgba(236, 227, 210, 0.22);
 }
 
+/* Owl looks (Bhavishya) — Night default in host prefs. */
+[data-companion-look='night'] {
+  --cp-body: #171b36;
+  --cp-wing: #0c1024;
+  --cp-wing-far: #080b1a;
+  --cp-belly: #ece3d2;
+  --cp-accent: #e8a33a;
+  --cp-tail: #12162e;
+  --cp-crown: #33487a;
+  --cp-beak: #2f3a58;
+  --cp-beak-low: #1b2238;
+  --cp-ring: #ece3d2;
+  --cp-cheek: #e8a33a;
+  --cp-line: rgba(236, 227, 210, 0.22);
+}
+[data-companion-look='lapis'] {
+  --cp-body: #253a8c;
+  --cp-wing: #1a2a6b;
+  --cp-wing-far: #142050;
+  --cp-belly: #e6e9f7;
+  --cp-accent: #e8a33a;
+  --cp-tail: #1a2a6b;
+  --cp-crown: #e8a33a;
+  --cp-beak: #8a94a6;
+  --cp-beak-low: #5c6578;
+  --cp-ring: #e6e9f7;
+  --cp-cheek: transparent;
+  --cp-line: rgba(15, 23, 42, 0.28);
+}
+[data-companion-look='lamp'] {
+  --cp-body: #9a570b;
+  --cp-wing: #7a4308;
+  --cp-wing-far: #5c3206;
+  --cp-belly: #f5e6c8;
+  --cp-accent: #d98e1f;
+  --cp-tail: #7a4308;
+  --cp-crown: #d98e1f;
+  --cp-beak: #5c4030;
+  --cp-beak-low: #3d2a1f;
+  --cp-ring: #f5e6c8;
+  --cp-cheek: transparent;
+  --cp-line: rgba(92, 64, 48, 0.3);
+}
+
 .cp-svg {
   overflow: visible;
   --cp-shadow: drop-shadow(0 5px 5px rgba(15, 23, 42, 0.16));
@@ -271,6 +315,40 @@
 .cp-menu-sep {
   margin: 4px 0;
   border-top: 1px solid var(--cp-host-edge, #e2e8f0);
+}
+.cp-menu-overview {
+  margin: 0;
+  padding: 8px 12px 6px;
+  color: var(--cp-host-muted, #475569);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.cp-cue {
+  position: fixed;
+  z-index: 41;
+  max-width: 220px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cp-host-edge, #e2e8f0);
+  background: var(--cp-host-surface, #ffffff);
+  color: var(--cp-host-ink, #0f172a);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.cp-cue-dismiss {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--cp-host-muted, #475569);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px;
 }
 .cp-sr-only {
   position: absolute;

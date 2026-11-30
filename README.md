@@ -80,9 +80,9 @@ function Shell({ pathname, navigate }: { pathname: string; navigate: (href: stri
 
 ## Themes (looks)
 
-Today: parrot looks **Leaf** and **Midnight** via `[data-companion-look]` CSS variables.
+Parrot: **Leaf**, **Midnight**. Owl: **Night** (Bhavishya default), **Lapis**, **Lamp**.
 
-Later: add e.g. `owl` by extending `CompanionLook` in core and a matching CSS block — the host picks `look` / prefs without changing the engine.
+Looks are `[data-companion-look]` CSS tokens; owl looks switch to the owl SVG rig. Pass `defaults: { look: 'night' }` / `OWL_LOOKS` in settings for owl hosts.
 
 Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
 

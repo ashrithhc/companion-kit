@@ -5,15 +5,26 @@ export {
   COMPANION_MOTIONS,
   COMPANION_PREFS_DEFAULTS,
   COMPANION_VIEWBOX,
+  isOwlLook,
   normalizeLook,
+  OWL_LOOK_DEFAULT,
+  OWL_LOOKS,
   PARROT_FEET,
   PARROT_VIEWBOX,
   type CompanionCorner,
   type CompanionLook,
   type CompanionMotion,
   type CompanionPrefs,
+  type OwlLook,
   type Point,
 } from './types.js';
+
+export {
+  createCompanionCueBus,
+  type CompanionCue,
+  type CompanionCueBus,
+  type CueListener,
+} from './cue.js';
 
 export {
   approachPoint,

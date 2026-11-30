@@ -2,7 +2,6 @@
 
 import {
   CompanionEngine,
-  COMPANION_LOOK_DEFAULT,
   type BirdAnchor,
   type CompanionLook,
   type CompanionMotion,
@@ -71,8 +70,16 @@ export type CompanionHostProps = {
   menuLabel?: string;
   /** Label for the hide action at the bottom of the menu. */
   hideLabel?: string;
+  /**
+   * Short page overview shown above menu items when the panel is open
+   * (Bhavishya engage expand). Plain text; host owns i18n.
+   */
+  menuOverview?: string | null;
+  /** Optional cue bubble text; when set, shown near the perch until cleared by host/TTL UI. */
+  cueText?: string | null;
+  /** Dismiss handler for the cue bubble. */
+  onCueDismiss?: () => void;
 };
-
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(true);
   useEffect(() => {
@@ -145,6 +152,9 @@ export function CompanionHost({
   renderLink = defaultRenderLink,
   menuLabel,
   hideLabel = 'Hide companion',
+  menuOverview = null,
+  cueText = null,
+  onCueDismiss,
 }: CompanionHostProps) {
   const menuId = useId();
   const birdRef = useRef<HTMLButtonElement>(null);
@@ -257,7 +267,7 @@ export function CompanionHost({
     prefsStore.set({ visible: false });
   };
 
-  const look: CompanionLook = lookProp ?? (mode === 'guest' ? COMPANION_LOOK_DEFAULT : prefs.look);
+  const look: CompanionLook = lookProp ?? prefs.look;
 
   const selectItem = (item: CompanionMenuItem) => {
     setOpen(false);
@@ -319,6 +329,8 @@ export function CompanionHost({
           }
           onKeyDown={onMenuKeyDown}
         >
+          {menuOverview ? <p className="cp-menu-overview">{menuOverview}</p> : null}
+          {menuOverview ? <div className="cp-menu-sep" role="separator" /> : null}
           {entries.map((item, i) => {
             const key = item.id ?? item.href ?? `${item.label}-${i}`;
             const className = activeIndex === i ? 'cp-menu-item cp-menu-item-active' : 'cp-menu-item';
@@ -406,6 +418,27 @@ export function CompanionHost({
         ) : null}
       </button>
       {menu}
+      {cueText
+        ? createPortal(
+            <div
+              className="cp-cue"
+              role="status"
+              style={{
+                bottom: corner === 'br' || corner === 'bl' ? '5.5rem' : undefined,
+                right: corner === 'br' ? '1.25rem' : undefined,
+                left: corner === 'bl' ? '1.25rem' : undefined,
+              }}
+            >
+              {onCueDismiss ? (
+                <button type="button" className="cp-cue-dismiss" aria-label="Dismiss" onClick={onCueDismiss}>
+                  ×
+                </button>
+              ) : null}
+              <span style={{ paddingRight: onCueDismiss ? 14 : 0 }}>{cueText}</span>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

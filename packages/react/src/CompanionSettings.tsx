@@ -3,6 +3,7 @@
 import {
   COMPANION_LOOKS,
   COMPANION_MOTIONS,
+  type CompanionLook,
   type CompanionPrefs,
   type CompanionPrefsStore,
   defaultCompanionPrefsStore,
@@ -28,11 +29,14 @@ export function CompanionSettingsSection({
   className = 'cp-settings',
   title = 'Companion',
   description = 'A small guide in the corner with shortcuts. Saved in this browser for now.',
+  /** Restrict look picker (e.g. OWL_LOOKS for Bhavishya). Defaults to all kit looks. */
+  looks = COMPANION_LOOKS,
 }: {
   prefsStore?: CompanionPrefsStore;
   className?: string;
   title?: string;
   description?: string;
+  looks?: readonly { id: CompanionLook; label: string }[];
 }) {
   const [prefs, setPrefs] = useState<CompanionPrefs | null>(null);
   const reducedMotion = usePrefersReducedMotion();
@@ -64,7 +68,7 @@ export function CompanionSettingsSection({
       <fieldset className="cp-settings-fieldset">
         <legend>Look</legend>
         <div className="cp-settings-looks">
-          {COMPANION_LOOKS.map((opt) => {
+          {looks.map((opt) => {
             const selected = prefs.look === opt.id;
             return (
               <button

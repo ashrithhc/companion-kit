@@ -4,6 +4,7 @@ import {
   COMPANION_PREFS_DEFAULTS,
   type CompanionPrefs,
   normalizeLook,
+  type CompanionLook,
   type CompanionMotion,
 } from './types.js';
 
@@ -26,15 +27,21 @@ function normalizeMotion(value: unknown): CompanionMotion {
   return value === 'calm' || value === 'still' ? value : 'lively';
 }
 
+function mergeDefaults(defaults?: Partial<CompanionPrefs>): CompanionPrefs {
+  return { ...COMPANION_PREFS_DEFAULTS, ...defaults };
+}
+
 /** Parses whatever is stored, including the pre-vector shape `{ avatar: 'b' | 'd' }`. */
-export function parseCompanionPrefs(raw: unknown): CompanionPrefs {
-  if (!raw || typeof raw !== 'object') return { ...COMPANION_PREFS_DEFAULTS };
+export function parseCompanionPrefs(raw: unknown, defaults?: Partial<CompanionPrefs>): CompanionPrefs {
+  const base = mergeDefaults(defaults);
+  if (!raw || typeof raw !== 'object') return { ...base };
   const r = raw as Record<string, unknown>;
+  const lookFallback: CompanionLook = base.look;
   return {
     visible: r.visible !== false,
     corner: r.corner === 'bl' ? 'bl' : 'br',
-    look: normalizeLook(r.look ?? r.avatar),
-    motion: normalizeMotion(r.motion),
+    look: normalizeLook(r.look ?? r.avatar, lookFallback),
+    motion: r.motion === undefined ? base.motion : normalizeMotion(r.motion),
   };
 }
 
@@ -50,12 +57,15 @@ function browserStorage(): PrefsStorage | null {
 /**
  * Create a prefs store. Hosts should pick a product-scoped `key`
  * (e.g. `parrotmail.companion`) so multiple apps don't collide.
+ * Pass `defaults` to override kit defaults (e.g. Bhavishya `{ look: 'night', motion: 'calm' }`).
  */
 export function createCompanionPrefsStore(options?: {
   key?: string;
   storage?: PrefsStorage | null;
+  defaults?: Partial<CompanionPrefs>;
 }): CompanionPrefsStore {
   const key = options?.key ?? DEFAULT_KEY;
+  const defaults = options?.defaults;
 
   const readRaw = (): unknown => {
     const storage = options?.storage === undefined ? browserStorage() : options.storage;
@@ -68,10 +78,10 @@ export function createCompanionPrefsStore(options?: {
     }
   };
 
-  const get = (): CompanionPrefs => parseCompanionPrefs(readRaw());
+  const get = (): CompanionPrefs => parseCompanionPrefs(readRaw(), defaults);
 
   const set = (patch: Partial<CompanionPrefs>): CompanionPrefs => {
-    const next = parseCompanionPrefs({ ...get(), ...patch });
+    const next = parseCompanionPrefs({ ...get(), ...patch }, defaults);
     const storage = options?.storage === undefined ? browserStorage() : options.storage;
     if (storage) {
       try {

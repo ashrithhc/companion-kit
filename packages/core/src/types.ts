@@ -2,20 +2,40 @@
 
 export type Point = { x: number; y: number };
 
-/** Built-in parrot looks. Future themes (e.g. owl) add ids here and matching CSS. */
-export type CompanionLook = 'leaf' | 'midnight';
+/** Parrot looks (ParrotMail) + owl looks (Bhavishya). */
+export type CompanionLook = 'leaf' | 'midnight' | 'lapis' | 'lamp' | 'night';
+
+export type OwlLook = 'lapis' | 'lamp' | 'night';
 
 export const COMPANION_LOOK_DEFAULT: CompanionLook = 'leaf';
+
+/** Bhavishya owl default. */
+export const OWL_LOOK_DEFAULT: OwlLook = 'night';
 
 export const COMPANION_LOOKS: { id: CompanionLook; label: string }[] = [
   { id: 'leaf', label: 'Leaf' },
   { id: 'midnight', label: 'Midnight' },
+  { id: 'night', label: 'Night' },
+  { id: 'lapis', label: 'Lapis' },
+  { id: 'lamp', label: 'Lamp' },
 ];
 
-/** Accepts legacy photo ids ('b' / 'd') saved before the vector art. */
-export function normalizeLook(value: unknown): CompanionLook {
+export const OWL_LOOKS: { id: OwlLook; label: string }[] = [
+  { id: 'night', label: 'Night' },
+  { id: 'lapis', label: 'Lapis' },
+  { id: 'lamp', label: 'Lamp' },
+];
+
+export function isOwlLook(look: CompanionLook | string): look is OwlLook {
+  return look === 'lapis' || look === 'lamp' || look === 'night';
+}
+
+/** Accepts legacy photo ids ('b' / 'd') and owl look ids. */
+export function normalizeLook(value: unknown, fallback: CompanionLook = COMPANION_LOOK_DEFAULT): CompanionLook {
   if (value === 'midnight' || value === 'd') return 'midnight';
-  return COMPANION_LOOK_DEFAULT;
+  if (value === 'leaf' || value === 'b') return 'leaf';
+  if (value === 'lapis' || value === 'lamp' || value === 'night') return value;
+  return fallback;
 }
 
 export type CompanionCorner = 'br' | 'bl';
@@ -36,7 +56,7 @@ export const COMPANION_MOTIONS: { id: CompanionMotion; label: string; hint: stri
 export type CompanionPrefs = {
   visible: boolean;
   corner: CompanionCorner;
-  /** Signed-in look. Guests often force the default in the host. */
+  /** Look id — parrot or owl depending on host. */
   look: CompanionLook;
   motion: CompanionMotion;
 };
