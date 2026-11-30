@@ -27,4 +27,13 @@ describe('parseCompanionPrefs', () => {
     assert.equal(parseCompanionPrefs({ corner: 'tr' }).corner, 'br');
     assert.equal(parseCompanionPrefs({ look: 'rainbow' }).look, 'leaf');
   });
+
+  it('accepts owl looks and host defaults', () => {
+    assert.equal(parseCompanionPrefs({ look: 'night' }).look, 'night');
+    assert.equal(parseCompanionPrefs({ look: 'lapis' }).look, 'lapis');
+    assert.equal(parseCompanionPrefs({ look: 'lamp' }).look, 'lamp');
+    assert.equal(parseCompanionPrefs(null, { look: 'night', motion: 'calm' }).look, 'night');
+    assert.equal(parseCompanionPrefs(null, { look: 'night', motion: 'calm' }).motion, 'calm');
+    assert.equal(parseCompanionPrefs({ look: 'rainbow' }, { look: 'night' }).look, 'night');
+  });
 });

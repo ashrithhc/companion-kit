@@ -80,11 +80,31 @@ function Shell({ pathname, navigate }: { pathname: string; navigate: (href: stri
 
 ## Themes (looks)
 
-Today: parrot looks **Leaf** and **Midnight** via `[data-companion-look]` CSS variables.
+Parrot: **Leaf**, **Midnight**. Owl: **Night** (Bhavishya default), **Lapis**, **Lamp**.
 
-Later: add e.g. `owl` by extending `CompanionLook` in core and a matching CSS block — the host picks `look` / prefs without changing the engine.
+Looks are `[data-companion-look]` CSS tokens; owl looks switch to the owl SVG rig. Pass `defaults: { look: 'night' }` / `OWL_LOOKS` in settings for owl hosts.
+
+The owl rig ("Owlet") is a round owl with a heart-shaped facial disc, scalloped breast and wing spots. It has its own eyelid (`cp-lid`, pivot set per species) and pupil group (`cp-pupil`), so the engine's blink and gaze work on owls as well as parrots. On top of the shared tokens, owl looks set `--cp-shade`, `--cp-disc`, `--cp-rim`, `--cp-ray`, `--cp-socket`, `--cp-iris`, `--cp-glint2`, `--cp-tuft`, `--cp-spot`, `--cp-star`, `--cp-drop`, `--cp-scallop`, `--cp-toe`, `--cp-talon` and `--cp-wingbar`; set a mark token (`--cp-star`, `--cp-drop`) to `transparent` to hide that layer. The art uses no gradients, so different looks can share a page.
 
 Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
+
+## Perches (landing places)
+
+By default the host paints the classic **home** (bottom corner) and **top** rails. Register more (or replace those) via `perches`:
+
+```tsx
+<CompanionHost
+  prefsStore={prefs}
+  perches={[
+    { id: 'dock', target: dockRef },          // RefObject
+    { id: 'hero', target: '#hero-rail' },     // selector
+    // { id: 'home', target: customHomeEl, home: true }, // replace kit home
+  ]}
+  // ...
+/>
+```
+
+In `lively` mode the bird rests longest on the home perch and visits the others. Perched idle includes look-around, wing fidget, and hops; a click/tap plays a short startle / wave / flap reaction (skipped when motion is `still` / reduced-motion).
 
 ## Dialogue skill (optional, off by default)
 

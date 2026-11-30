@@ -8,7 +8,7 @@ import type { Point } from './types.js';
 
 export type { Point };
 
-/** Lively mode: long rests at home, short visits to the top perch. */
+/** Lively mode: long rests at home, short visits to other perches. */
 export const HOME_REST_MIN_MS = 55_000;
 export const HOME_REST_MAX_MS = 95_000;
 export const TOP_REST_MIN_MS = 8_000;
@@ -19,7 +19,12 @@ export const CROUCH_MS = 150;
 /** Landing squash (must match `.cp-land`). */
 export const LAND_MS = 380;
 
-export function restDelay(at: 'home' | 'top', rand: number = Math.random()): number {
+/**
+ * Rest before the next ambient flight. `home` (and any non-`top` legacy name)
+ * uses the long window; `top` uses the short visit window.
+ * Prefer `restDelayFor` from `./perches.js` when you have a perch def.
+ */
+export function restDelay(at: string, rand: number = Math.random()): number {
   return at === 'top'
     ? TOP_REST_MIN_MS + rand * (TOP_REST_MAX_MS - TOP_REST_MIN_MS)
     : HOME_REST_MIN_MS + rand * (HOME_REST_MAX_MS - HOME_REST_MIN_MS);

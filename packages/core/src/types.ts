@@ -2,33 +2,53 @@
 
 export type Point = { x: number; y: number };
 
-/** Built-in parrot looks. Future themes (e.g. owl) add ids here and matching CSS. */
-export type CompanionLook = 'leaf' | 'midnight';
+/** Parrot looks (ParrotMail) + owl looks (Bhavishya). */
+export type CompanionLook = 'leaf' | 'midnight' | 'lapis' | 'lamp' | 'night';
+
+export type OwlLook = 'lapis' | 'lamp' | 'night';
 
 export const COMPANION_LOOK_DEFAULT: CompanionLook = 'leaf';
+
+/** Bhavishya owl default. */
+export const OWL_LOOK_DEFAULT: OwlLook = 'night';
 
 export const COMPANION_LOOKS: { id: CompanionLook; label: string }[] = [
   { id: 'leaf', label: 'Leaf' },
   { id: 'midnight', label: 'Midnight' },
+  { id: 'night', label: 'Night' },
+  { id: 'lapis', label: 'Lapis' },
+  { id: 'lamp', label: 'Lamp' },
 ];
 
-/** Accepts legacy photo ids ('b' / 'd') saved before the vector art. */
-export function normalizeLook(value: unknown): CompanionLook {
+export const OWL_LOOKS: { id: OwlLook; label: string }[] = [
+  { id: 'night', label: 'Night' },
+  { id: 'lapis', label: 'Lapis' },
+  { id: 'lamp', label: 'Lamp' },
+];
+
+export function isOwlLook(look: CompanionLook | string): look is OwlLook {
+  return look === 'lapis' || look === 'lamp' || look === 'night';
+}
+
+/** Accepts legacy photo ids ('b' / 'd') and owl look ids. */
+export function normalizeLook(value: unknown, fallback: CompanionLook = COMPANION_LOOK_DEFAULT): CompanionLook {
   if (value === 'midnight' || value === 'd') return 'midnight';
-  return COMPANION_LOOK_DEFAULT;
+  if (value === 'leaf' || value === 'b') return 'leaf';
+  if (value === 'lapis' || value === 'lamp' || value === 'night') return value;
+  return fallback;
 }
 
 export type CompanionCorner = 'br' | 'bl';
 
 /**
- * lively: idles, and now and then flies to the top perch and back.
- * calm:   idles on its perch and never takes off on its own.
+ * lively: idles, and now and then flies among registered perches (home-biased).
+ * calm:   idles on its home perch and never takes off on its own.
  * still:  a plain icon, no animation (also forced by prefers-reduced-motion).
  */
 export type CompanionMotion = 'lively' | 'calm' | 'still';
 
 export const COMPANION_MOTIONS: { id: CompanionMotion; label: string; hint: string }[] = [
-  { id: 'lively', label: 'Lively', hint: 'Idles, and now and then flies to the top of the page and back.' },
+  { id: 'lively', label: 'Lively', hint: 'Idles, and now and then flies to other perches and back home.' },
   { id: 'calm', label: 'Calm', hint: 'Idles on its perch and stays put.' },
   { id: 'still', label: 'Still', hint: 'A plain icon in the corner. No animation.' },
 ];
@@ -36,7 +56,7 @@ export const COMPANION_MOTIONS: { id: CompanionMotion; label: string; hint: stri
 export type CompanionPrefs = {
   visible: boolean;
   corner: CompanionCorner;
-  /** Signed-in look. Guests often force the default in the host. */
+  /** Look id — parrot or owl depending on host. */
   look: CompanionLook;
   motion: CompanionMotion;
 };

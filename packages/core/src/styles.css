@@ -7,7 +7,6 @@
  *   --cp-host-warn-bg, --cp-host-warn-fg, --cp-host-canvas
  *
  * Art is 100×120 user units, facing left, feet at (52, 88).
- * Future themes (e.g. owl) add another [data-companion-look="…"] block.
  */
 
 [data-companion-look='leaf'] {
@@ -37,6 +36,89 @@
   --cp-ring: #ece3d2;
   --cp-cheek: #c8333f;
   --cp-line: rgba(236, 227, 210, 0.22);
+}
+
+/*
+ * Owl looks (Bhavishya) — Night default in host prefs. The Owlet rig reads the
+ * shared tokens (body, wing, wing-far, belly, tail, beak, cheek, line) plus the
+ * owl-only ones below: shade, disc/rim/ray (facial disc), socket/iris/glint2
+ * (eyes), tuft, spot (wing spots), star/drop (breast marks), scallop, toe/talon,
+ * wingbar. Set a mark token to `transparent` to hide that layer.
+ */
+[data-companion-look='night'] {
+  --cp-body: #262d60;
+  --cp-wing: #1a1f47;
+  --cp-wing-far: #10142e;
+  --cp-belly: #36407e;
+  --cp-tail: #12162e;
+  --cp-beak: #d2b07a;
+  --cp-cheek: rgba(232, 163, 58, 0.32);
+  --cp-line: rgba(241, 223, 174, 0.26);
+  --cp-shade: rgba(0, 0, 0, 0.3);
+  --cp-disc: #353e7c;
+  --cp-rim: #e8a33a;
+  --cp-ray: rgba(241, 223, 174, 0.3);
+  --cp-socket: #07091a;
+  --cp-iris: #f4b43c;
+  --cp-glint2: #ffe7b0;
+  --cp-tuft: #2b3268;
+  --cp-spot: #f1dfae;
+  --cp-star: #f1dfae;
+  --cp-drop: transparent;
+  --cp-scallop: rgba(241, 223, 174, 0.38);
+  --cp-toe: #3a4380;
+  --cp-talon: #c9cde0;
+  --cp-wingbar: #2b3268;
+}
+[data-companion-look='lapis'] {
+  --cp-body: #2b44a8;
+  --cp-wing: #1f3286;
+  --cp-wing-far: #172665;
+  --cp-belly: #e9edfb;
+  --cp-tail: #1a2a6b;
+  --cp-beak: #39426e;
+  --cp-cheek: rgba(120, 140, 230, 0.35);
+  --cp-line: rgba(233, 237, 251, 0.3);
+  --cp-shade: rgba(8, 12, 40, 0.26);
+  --cp-disc: #dfe5fb;
+  --cp-rim: #1f3286;
+  --cp-ray: rgba(31, 50, 134, 0.28);
+  --cp-socket: #10184a;
+  --cp-iris: #eab637;
+  --cp-glint2: #fff3c4;
+  --cp-tuft: #1f3286;
+  --cp-spot: #e3b443;
+  --cp-star: transparent;
+  --cp-drop: #d4a431;
+  --cp-scallop: rgba(31, 50, 134, 0.34);
+  --cp-toe: #c7cfee;
+  --cp-talon: #39426e;
+  --cp-wingbar: #3d58c4;
+}
+[data-companion-look='lamp'] {
+  --cp-body: #b5742c;
+  --cp-wing: #93561a;
+  --cp-wing-far: #6c3d10;
+  --cp-belly: #f7e8c8;
+  --cp-tail: #93561a;
+  --cp-beak: #e7d2ad;
+  --cp-cheek: rgba(230, 130, 90, 0.32);
+  --cp-line: rgba(92, 52, 16, 0.3);
+  --cp-shade: rgba(60, 25, 0, 0.22);
+  --cp-disc: #fcf3df;
+  --cp-rim: #9a5a17;
+  --cp-ray: rgba(154, 90, 23, 0.25);
+  --cp-socket: #1c0d03;
+  --cp-iris: #3b1d0a;
+  --cp-glint2: #ffd38a;
+  --cp-tuft: #93561a;
+  --cp-spot: #f7e8c8;
+  --cp-star: transparent;
+  --cp-drop: #7a4515;
+  --cp-scallop: rgba(122, 69, 21, 0.34);
+  --cp-toe: #f7e8c8;
+  --cp-talon: #5c3a1e;
+  --cp-wingbar: #c98b3e;
 }
 
 .cp-svg {
@@ -98,6 +180,77 @@
   stroke: var(--cp-line);
   stroke-width: 1.2;
   stroke-linecap: round;
+}
+
+/* Owlet rig paint (owl looks only). */
+.cp-c-shade {
+  fill: var(--cp-shade, transparent);
+}
+.cp-c-disc {
+  fill: var(--cp-disc);
+  stroke: var(--cp-rim);
+  stroke-width: 1.5;
+}
+.cp-c-ray,
+.cp-c-scallop {
+  fill: none;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+.cp-c-ray {
+  stroke: var(--cp-ray);
+  stroke-width: 0.7;
+}
+.cp-c-scallop {
+  stroke: var(--cp-scallop);
+}
+.cp-c-ridge {
+  fill: none;
+  stroke: var(--cp-rim);
+  stroke-width: 0.9;
+  opacity: 0.55;
+}
+.cp-c-socket {
+  fill: var(--cp-socket);
+}
+.cp-c-iris {
+  fill: var(--cp-iris);
+}
+.cp-c-irshade {
+  fill: #000;
+  opacity: 0.24;
+}
+.cp-c-glint2 {
+  fill: var(--cp-glint2);
+}
+.cp-c-hi {
+  fill: #fff;
+  opacity: 0.38;
+}
+.cp-c-tuft {
+  fill: var(--cp-tuft);
+}
+.cp-c-spot {
+  fill: var(--cp-spot);
+}
+.cp-c-star {
+  fill: var(--cp-star);
+}
+.cp-c-drop {
+  fill: var(--cp-drop);
+  opacity: 0.55;
+}
+.cp-c-toe {
+  fill: var(--cp-toe);
+}
+.cp-c-talon {
+  fill: none;
+  stroke: var(--cp-talon);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.cp-c-wingbar {
+  fill: var(--cp-wingbar);
 }
 
 /* Perches: home in the bottom corner; top fades in only while the bird uses it. */
@@ -271,6 +424,40 @@
 .cp-menu-sep {
   margin: 4px 0;
   border-top: 1px solid var(--cp-host-edge, #e2e8f0);
+}
+.cp-menu-overview {
+  margin: 0;
+  padding: 8px 12px 6px;
+  color: var(--cp-host-muted, #475569);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.cp-cue {
+  position: fixed;
+  z-index: 41;
+  max-width: 220px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cp-host-edge, #e2e8f0);
+  background: var(--cp-host-surface, #ffffff);
+  color: var(--cp-host-ink, #0f172a);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.cp-cue-dismiss {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--cp-host-muted, #475569);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px;
 }
 .cp-sr-only {
   position: absolute;
@@ -450,6 +637,9 @@
   transform-origin: 42px 21px;
   transform: scaleY(0);
 }
+[data-companion-species='owl'] .cp-lid {
+  transform-origin: 50px 26.4px;
+}
 .cp-tail {
   transform-origin: 64px 80px;
 }
@@ -485,6 +675,33 @@
 }
 .cp-companion.cp-hop .cp-bird {
   animation: cp-hop 0.32s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.cp-companion.cp-look-around .cp-head-anim {
+  animation: cp-look-around 1.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.cp-companion.cp-wing-fidget[data-pose='perched'] .cp-wing-near {
+  animation: cp-wing-fidget 0.65s ease-in-out;
+}
+.cp-companion.cp-wing-fidget[data-pose='perched'] .cp-wing-far {
+  animation: cp-wing-fidget-far 0.65s ease-in-out;
+}
+.cp-companion.cp-startle .cp-bird {
+  animation: cp-startle 0.4s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.cp-companion.cp-wave .cp-wing-near {
+  animation: cp-wave 0.65s ease-in-out;
+}
+.cp-companion.cp-wave .cp-head-anim {
+  animation: cp-wave-head 0.65s ease-in-out;
+}
+.cp-companion.cp-flap-react[data-pose='perched'] .cp-wing-near {
+  animation: cp-flap-react 0.5s cubic-bezier(0.45, 0, 0.55, 1);
+}
+.cp-companion.cp-flap-react[data-pose='perched'] .cp-wing-far {
+  animation: cp-flap-react-far 0.5s cubic-bezier(0.45, 0, 0.55, 1);
+}
+.cp-companion.cp-flap-react[data-pose='perched'] .cp-bird {
+  animation: cp-hop 0.5s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
 
 /* Flight */
@@ -586,6 +803,113 @@
   }
   40% {
     transform: translateY(-6px) scale(0.98, 1.03);
+  }
+}
+@keyframes cp-look-around {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  22% {
+    transform: rotate(12deg) translateX(-1px);
+  }
+  55% {
+    transform: rotate(-16deg) translateX(1px);
+  }
+  78% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes cp-wing-fidget {
+  0%,
+  100% {
+    transform: scaleY(1) rotate(0);
+  }
+  30% {
+    transform: scaleY(0.55) rotate(-18deg);
+  }
+  55% {
+    transform: scaleY(0.85) rotate(8deg);
+  }
+  75% {
+    transform: scaleY(0.5) rotate(-10deg);
+  }
+}
+@keyframes cp-wing-fidget-far {
+  0%,
+  100% {
+    transform: translate(5px, -2px) scaleY(0.92);
+  }
+  30% {
+    transform: translate(5px, -2px) scaleY(0.45) rotate(-12deg);
+  }
+  55% {
+    transform: translate(5px, -2px) scaleY(0.75) rotate(6deg);
+  }
+  75% {
+    transform: translate(5px, -2px) scaleY(0.4) rotate(-8deg);
+  }
+}
+@keyframes cp-startle {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  25% {
+    transform: translateY(-10px) scale(0.96, 1.06);
+  }
+  55% {
+    transform: translateY(-4px) scale(1.04, 0.96);
+  }
+}
+@keyframes cp-wave {
+  0%,
+  100% {
+    transform: scaleY(1) rotate(0);
+  }
+  20%,
+  60% {
+    transform: scaleY(0.7) rotate(-28deg);
+  }
+  40%,
+  80% {
+    transform: scaleY(0.85) rotate(12deg);
+  }
+}
+@keyframes cp-wave-head {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  40% {
+    transform: rotate(-10deg);
+  }
+  70% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes cp-flap-react {
+  0%,
+  100% {
+    transform: scaleY(1) skewX(0);
+  }
+  35% {
+    transform: scaleY(-0.65) skewX(-8deg);
+  }
+  70% {
+    transform: scaleY(0.4) skewX(4deg);
+  }
+}
+@keyframes cp-flap-react-far {
+  0%,
+  100% {
+    transform: translate(5px, -2px) scaleY(0.92);
+  }
+  35% {
+    transform: translate(5px, -2px) scaleY(-0.5) skewX(-6deg);
+  }
+  70% {
+    transform: translate(5px, -2px) scaleY(0.35);
   }
 }
 @keyframes cp-flap {
