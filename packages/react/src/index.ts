@@ -1,11 +1,26 @@
 export {
   type ActionProvider,
+  type CompanionActionRegistry,
   type CompanionMenuContext,
   type CompanionMenuItem,
+  type CompanionMenuSection,
   type CompanionMode,
+  createCompanionActionRegistry,
   type GetMenuItems,
+  menuItemKey,
   resolveMenuItems,
 } from './actions.js';
+
+export { CompanionProvider, useCompanion, useCompanionActions } from './CompanionProvider.js';
+
+export {
+  buildSections,
+  type CompanionMenuLabels,
+  type CompanionMenuLayout,
+  type KitEntry,
+} from './CompanionMenu.js';
+
+export { COMPANION_GREETINGS, speciesGreeting } from './greetings.js';
 
 export {
   CompanionAvatar,
@@ -20,13 +35,17 @@ export {
   type CompanionLook,
 } from './avatar.js';
 
+export { SPECIES_RIGS } from './rigs/index.js';
+
 export {
   CompanionHost,
   CompanionParrot,
   CompanionRestoreChip,
   useCompanionPrefsStore,
+  type CompanionHostMenuLabels,
   type CompanionHostPerch,
   type CompanionHostProps,
+  type CompanionKitItem,
   type CompanionLinkRenderProps,
   type CompanionPerchTarget,
 } from './CompanionHost.js';
@@ -45,7 +64,13 @@ export {
 export {
   CompanionEngine,
   ParrotEngine,
+  ALL_COMPANION_LOOK_IDS,
   COMPANION_FEET,
+  COMPANION_SPECIES,
+  COMPANION_SPECIES_IDS,
+  defaultLookFor,
+  getSpecies,
+  speciesForLook,
   COMPANION_MOTIONS,
   COMPANION_PREFS_DEFAULTS,
   COMPANION_VIEWBOX,
@@ -74,4 +99,20 @@ export {
   type HideRoutePatterns,
   type OwlLook,
   type PerchId,
+  type CompanionSpecies,
+  type Locomotion,
+  type SpeciesId,
+  COMPANION_ACTS,
+  createCompanionController,
+  DEFAULT_COMPANION_ACTS,
+  LOOP_ACTS,
+  ONE_SHOT_ACTS,
+  type ActCue,
+  type CompanionAct,
+  type CompanionActEvent,
+  type CompanionActsConfig,
+  type CompanionController,
+  type LoopAct,
+  type OneShotAct,
+  type WhileBusyOptions,
 } from '@ashrithhc/companion-core';

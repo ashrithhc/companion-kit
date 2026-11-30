@@ -1,0 +1,114 @@
+# Acts & menus
+
+Two additions that let the host app shape what the companion does and offers.
+
+- **Acts**: animations the app triggers or maps to events (dance on click, flip
+  when a service is chosen, pace while something loads, sleep when idle).
+- **Menus**: pages register what they offer, items carry more detail, and the
+  menu comes in three layouts.
+
+## Acts
+
+| Act | Kind | What it looks like |
+|---|---|---|
+| `dance` | one-shot | Bounce and sway twice. Guru and lantern levitate and turn; dice wobble; spider taps its feet |
+| `flip` | one-shot | Hop and backflip. Guru and lantern somersault in the air; the plane flies a loop; dice land on a new face |
+| `nod` / `shake` | one-shot | Small yes / no |
+| `cheer` | one-shot | Two jumps with sparks |
+| `bow` | one-shot | Slow bow |
+| `think` | one-shot | Tilt with thinking dots |
+| `point` | one-shot | Lean forward (used after `goTo`) |
+| `pace` | loop | Walks back and forth along its perch in its own way: birds hop, the hummingbird hovers, guru and lantern float, dice roll, the spider scuttles, the hat skids, the plane circles |
+| `sleep` | loop | Eyes shut, slow breathing, Zs |
+| `listen` | loop | Leans in with a pulsing ring |
+
+One-shots add `cp-act-<name>` to the companion and animate the `.cp-act` group
+inside the rig (so they follow its facing). Loops set `data-act`. Effects
+(`.cp-fx-*`: dots, Zs, sparks, ring) sit outside the rig so they never mirror.
+`still` motion and reduced motion turn acts off; `quiet` (kit item) does too.
+
+### Cue sheet
+
+`<CompanionHost acts={{ … }} />` maps app events to acts. Each value is an act,
+`react` (one of the avatar's own click reactions) or `none`; for `click`, `menu`
+opens the menu and `menu+<act>` does both.
+
+| Event | Fires when | Default |
+|---|---|---|
+| `click` | Avatar clicked | `menu+react` (unchanged behaviour) |
+| `open` | Menu opens | `none` |
+| `select` | Menu item chosen (an item's `act` wins) | `flip` |
+| `busy` | `whileBusy()` starts | `pace` |
+| `success` / `error` | That work settles | `cheer` / `shake` |
+| `idle` | No pointer, key or scroll for `idleMs` (default 3 min, 0 = off) | `sleep` |
+| `cue` | `cueText` appears | `react` |
+| `route` | `pathname` prop changes | `none` |
+| `typing` | User types in the ask bar | `listen` |
+
+### Directing from code
+
+```tsx
+<CompanionProvider>
+  <App />
+  <CompanionHost … />
+</CompanionProvider>
+
+const companion = useCompanion();
+companion.play('dance');
+await companion.whileBusy(save(), { success: 'cheer', error: 'shake' });
+companion.goTo('#compose', { then: 'point', dwellMs: 4000 });
+companion.goHome();
+companion.emit('success');
+```
+
+- `whileBusy` runs the `busy` loop until the work settles, then `success` or
+  `error`. Overlapping calls share one loop. If the menu is open the loop waits
+  until it closes (and until any select act has finished).
+- `goTo` turns the element into a temporary perch (top edge, centred), plays
+  `then` on arrival and returns home after `dwellMs` in every motion mode.
+- Without a provider, `useCompanion()` returns a detached controller, so calls
+  are always safe. `createCompanionController()` (core) works outside React;
+  pass it to both the provider and any non-React code.
+
+Engine API for non-React hosts: `play(act)`, `stopAct()`, `currentAct()`,
+`goTo(el, { then, dwellMs })`, `goHome()`.
+
+## Menus
+
+### What the companion offers
+
+The avatar still knows nothing itself; the menu is assembled each time it opens:
+
+1. **Page actions**: any component calls `useCompanionActions(items, deps)`
+   while mounted. They default to the `page` section ("On this page").
+2. **Host items**: `getMenuItems(ctx)` / `actionProvider`, default section
+   `places` ("Go to"). May return a promise; the menu shows "Loading…".
+3. **Recent**: on menus with more than five places, up to three recently chosen
+   ones move into "Recent" (remembered per prefs key in localStorage).
+4. **Kit items** at the foot: `kitItems={['avatar', 'quiet', 'home', 'hide']}`
+   (default `['hide']`). `avatar` opens an avatar picker (`avatarChoices`);
+   `quiet` keeps it still for an hour; `home` sends it home.
+
+`ctx` now carries `mode`, `pathname`, `species`, `look` and `data` (the
+`menuContext` prop), so providers can tailor items to page, avatar or user.
+
+Section headings only appear when there is more than one section, so a host
+passing plain items gets the same flat list as before.
+
+### Items
+
+`CompanionMenuItem` gains `icon`, `hint`, `section`, `shortcut`, `disabled`
+(a string is shown as the reason), `kind: 'toggle'` + `checked`, `act` (played
+on select) and `keywords` (matched by the ask bar).
+
+### Layouts (`menuLayout`)
+
+| Layout | Shape | Good for |
+|---|---|---|
+| `sections` (default) | Greeting, page actions, places, recent, kit chips | Most apps |
+| `ask` | Search box filters every item; with `onAsk`, an "Ask {avatar} …" row sends the query to your dialogue handler | Apps with many features |
+| `ring` | Four actions fanned around the avatar plus More (opens the sections list) | Touch screens, a few frequent actions |
+
+`greeting` takes a string or `(ctx) => string`; `speciesGreeting` gives each
+avatar an English line ("Namaste. What do you seek?"). Copy lives in
+`menuLabels` for translation.

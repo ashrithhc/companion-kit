@@ -3,7 +3,48 @@
 export type Point = { x: number; y: number };
 
 /** Parrot looks (ParrotMail) + owl looks (Bhavishya). */
-export type CompanionLook = 'leaf' | 'midnight' | 'lapis' | 'lamp' | 'night';
+export type BirdLook = 'leaf' | 'midnight' | 'lapis' | 'lamp' | 'night';
+
+/** Looks for the newer species (see ./species.ts for which look belongs to which). */
+export type SpeciesLook =
+  | 'saffron'
+  | 'dusk'
+  | 'tweed'
+  | 'moss'
+  | 'ember'
+  | 'jade'
+  | 'note'
+  | 'sticky'
+  | 'emerald'
+  | 'amethyst'
+  | 'ink'
+  | 'frost'
+  | 'plum'
+  | 'mint'
+  | 'ivory'
+  | 'onyx';
+
+/** A look id picks both the species and its colours. */
+export type CompanionLook = BirdLook | SpeciesLook;
+
+const SPECIES_LOOKS: ReadonlySet<string> = new Set<SpeciesLook>([
+  'saffron',
+  'dusk',
+  'tweed',
+  'moss',
+  'ember',
+  'jade',
+  'note',
+  'sticky',
+  'emerald',
+  'amethyst',
+  'ink',
+  'frost',
+  'plum',
+  'mint',
+  'ivory',
+  'onyx',
+]);
 
 export type OwlLook = 'lapis' | 'lamp' | 'night';
 
@@ -30,11 +71,12 @@ export function isOwlLook(look: CompanionLook | string): look is OwlLook {
   return look === 'lapis' || look === 'lamp' || look === 'night';
 }
 
-/** Accepts legacy photo ids ('b' / 'd') and owl look ids. */
+/** Accepts legacy photo ids ('b' / 'd'), bird look ids and species look ids. */
 export function normalizeLook(value: unknown, fallback: CompanionLook = COMPANION_LOOK_DEFAULT): CompanionLook {
   if (value === 'midnight' || value === 'd') return 'midnight';
   if (value === 'leaf' || value === 'b') return 'leaf';
   if (value === 'lapis' || value === 'lamp' || value === 'night') return value;
+  if (typeof value === 'string' && SPECIES_LOOKS.has(value)) return value as SpeciesLook;
   return fallback;
 }
 

@@ -78,15 +78,56 @@ function Shell({ pathname, navigate }: { pathname: string; navigate: (href: stri
 
 **Do not** put product routes inside the kit. Pass `getMenuItems` / `ActionProvider` from the same IA source as your sidebar.
 
-## Themes (looks)
+## Avatars & looks
 
-Parrot: **Leaf**, **Midnight**. Owl: **Night** (Bhavishya default), **Lapis**, **Lamp**.
+A look picks the avatar ("species") and its colours; the species decides how it moves.
+
+| Avatar | Looks | Moves by |
+|---|---|---|
+| Parrot | **Leaf**, **Midnight** | flying |
+| Owlet | **Night** (Bhavishya default), **Lapis**, **Lamp** | flying |
+| Raven | **Ink**, **Frost** | flying, heavier wingbeats |
+| Hummingbird | **Emerald**, **Amethyst** | hover and dart |
+| Guru | **Saffron**, **Dusk** | levitating |
+| Lantern | **Ember**, **Jade** | levitating, glowing |
+| Wind hat | **Tweed**, **Moss** | whipping through the wind with a tumble |
+| Paper plane | **Note**, **Sticky** | thrown, stalls, nose-dives |
+| Spider | **Plum**, **Mint** | crawls the top rail, drops on a thread |
+| Dice | **Ivory**, **Onyx** | tumbling hops, lands on a new face |
+
+Offer the avatar picker in settings with `<CompanionSettingsSection species={COMPANION_SPECIES_IDS} />` (or a subset). Without `species` it shows the original flat look list. Details: [docs/species-and-locomotion.md](docs/species-and-locomotion.md).
 
 Looks are `[data-companion-look]` CSS tokens; owl looks switch to the owl SVG rig. Pass `defaults: { look: 'night' }` / `OWL_LOOKS` in settings for owl hosts.
 
 The owl rig ("Owlet") is a round owl with a heart-shaped facial disc, scalloped breast and wing spots. It has its own eyelid (`cp-lid`, pivot set per species) and pupil group (`cp-pupil`), so the engine's blink and gaze work on owls as well as parrots. On top of the shared tokens, owl looks set `--cp-shade`, `--cp-disc`, `--cp-rim`, `--cp-ray`, `--cp-socket`, `--cp-iris`, `--cp-glint2`, `--cp-tuft`, `--cp-spot`, `--cp-star`, `--cp-drop`, `--cp-scallop`, `--cp-toe`, `--cp-talon` and `--cp-wingbar`; set a mark token (`--cp-star`, `--cp-drop`) to `transparent` to hide that layer. The art uses no gradients, so different looks can share a page.
 
 Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
+
+## Acts and menus
+
+Map app events to animations and let pages add their own menu items:
+
+```tsx
+<CompanionProvider>
+  <CompanionHost
+    acts={{ click: 'menu+dance', select: 'flip', busy: 'pace' }}
+    menuLayout="sections" // or 'ask' | 'ring'
+    greeting={speciesGreeting}
+    kitItems={['avatar', 'quiet', 'hide']}
+    pathname={pathname}
+    getMenuItems={navItems}
+  />
+  <Inbox />
+</CompanionProvider>
+
+// in a page
+useCompanionActions([{ id: 'sum', label: 'Summarise this thread', icon: 'S', onSelect: summarise }]);
+const companion = useCompanion();
+await companion.whileBusy(save()); // paces, then cheers or shakes
+companion.goTo('#compose', { then: 'point' });
+```
+
+Hosts that pass none of these props keep the original flat menu and click behaviour. Details: [docs/acts-and-menus.md](docs/acts-and-menus.md).
 
 ## Perches (landing places)
 

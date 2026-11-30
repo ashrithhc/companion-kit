@@ -1,10 +1,12 @@
 /**
  * Imperative motion for the companion. React (or any host) renders the elements
  * once; this drives position, pose and idle life with rAF and CSS classes so
- * nothing re-renders per frame. All maths lives in ./flight.ts.
+ * nothing re-renders per frame. Path maths lives in ./flight.ts and ./locomotion.ts.
  */
 
-import { CROUCH_MS, clamp, LAND_MS, nextFacing, type Point, pitchFor, planFlight, sampleFlight } from './flight.js';
+import { CROUCH_MS, clamp, LAND_MS, nextFacing, type Point } from './flight.js';
+import { type CompanionAct, isLoopAct, type LoopAct, ONE_SHOT_ACT_MS, ONE_SHOT_ACTS } from './acts.js';
+import { planTrip, samplePace } from './locomotion.js';
 import {
   buildPerchRegistry,
   createDefaultPerchDefs,
@@ -17,7 +19,17 @@ import {
   type PerchId,
   type PerchRegistry,
 } from './perches.js';
+import {
+  type ClickReaction,
+  COMPANION_SPECIES,
+  type CompanionSpecies,
+  getSpecies,
+  pickIdle,
+  type SpeciesId,
+} from './species.js';
 import { COMPANION_FEET, COMPANION_VIEWBOX, type CompanionCorner, type CompanionMotion } from './types.js';
+
+export type { ClickReaction };
 
 /** @deprecated Prefer PerchId from ./perches.js. */
 export type PerchName = PerchId;
@@ -40,40 +52,56 @@ export type EngineElements = {
 
 export type BirdAnchor = { feet: Point; box: DOMRect };
 
-export type ClickReaction = 'startle' | 'wave' | 'flap';
-
 type Options = {
   corner: CompanionCorner;
   motion: CompanionMotion;
   /** Override / extend kit perch definitions (ids must match `elements.perches`). */
   perchDefs?: CompanionPerchDef[];
+  /** Avatar species: picks locomotion, idle and click catalogues. Default `parrot`. */
+  species?: SpeciesId;
   /** Called after the bird lands or is re-placed, so a menu can follow it. */
   onSettle?: (anchor: BirdAnchor) => void;
 };
 
+/** Every idle class any species can pulse, so a species switch clears them all. */
 const IDLE_CLASSES = [
-  'cp-blink',
-  'cp-tilt',
-  'cp-ruffle',
-  'cp-flick',
-  'cp-look-around',
-  'cp-wing-fidget',
-  'cp-hop',
-] as const;
-
-const REACT_CLASSES = ['cp-startle', 'cp-wave', 'cp-flap-react'] as const;
+  ...new Set(Object.values(COMPANION_SPECIES).flatMap((sp) => sp.idle.map((p) => p.cls))),
+];
 
 const REACT_MS: Record<ClickReaction, number> = {
   startle: 420,
   wave: 700,
   flap: 560,
+  spin: 900,
+  glow: 900,
+  brim: 700,
+  bounce: 640,
+  reroll: 620,
+  unfold: 700,
 };
 
-const REACT_CLASS: Record<ClickReaction, (typeof REACT_CLASSES)[number]> = {
+const REACT_CLASS: Record<ClickReaction, string> = {
   startle: 'cp-startle',
   wave: 'cp-wave',
   flap: 'cp-flap-react',
+  spin: 'cp-spin',
+  glow: 'cp-glow-react',
+  brim: 'cp-brim-react',
+  bounce: 'cp-bounce',
+  reroll: 'cp-reroll',
+  unfold: 'cp-unfold',
 };
+
+const REACT_CLASSES = Object.values(REACT_CLASS);
+
+const TRIP_CLASSES = ['cp-flapping', 'cp-gliding', 'cp-flaring', 'cp-crouch'] as const;
+
+const ACT_CLASSES = ONE_SHOT_ACTS.map((a) => `cp-act-${a}`);
+
+/** Transient perch id used by `goTo()`; never part of the ambient rotation. */
+export const VISIT_PERCH_ID = '__visit';
+
+const SETTLE_MS = 300;
 
 function normalizeElements(els: EngineElements): {
   bird: HTMLElement;
@@ -86,12 +114,25 @@ function normalizeElements(els: EngineElements): {
   return { bird: els.bird, rig: els.rig, elements };
 }
 
+/**
+ * Distance (viewBox units) from the feet up to where a rig's thread starts;
+ * must match `.cp-thread` in styles.css.
+ */
+const THREAD_DROP = 30;
+
+/** Degrees into (-180, 180]. */
+function wrapDegrees(deg: number): number {
+  const d = (((deg + 180) % 360) + 360) % 360 - 180;
+  return d === -180 ? 180 : d;
+}
+
 export class CompanionEngine {
   private bird: HTMLElement;
   private rig: SVGGElement;
   private registry: PerchRegistry;
   private corner: CompanionCorner;
   private motion: CompanionMotion;
+  private species: CompanionSpecies;
   private onSettle?: (anchor: BirdAnchor) => void;
   private pos: Point = { x: 0, y: 0 };
   private at: PerchId = DEFAULT_HOME_PERCH_ID;
@@ -107,6 +148,11 @@ export class CompanionEngine {
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
   private ambientTimer: ReturnType<typeof setTimeout> | undefined;
   private destroyed = false;
+  private loopAct: LoopAct | null = null;
+  /** Loop asked for mid-trip; starts on landing. */
+  private pendingLoop: LoopAct | null = null;
+  private loopRaf = 0;
+  private visitDwell = 5000;
 
   constructor(els: EngineElements, opts: Options) {
     const normalized = normalizeElements(els);
@@ -119,10 +165,12 @@ export class CompanionEngine {
     this.at = this.registry.homeId;
     this.corner = opts.corner;
     this.motion = opts.motion;
+    this.species = getSpecies(opts.species ?? 'parrot');
     this.onSettle = opts.onSettle;
     this.flip = this.restFacing();
     this.face(this.flip);
     this.bird.dataset.pose = 'perched';
+    this.bird.dataset.locomotion = this.species.locomotion;
     window.addEventListener('resize', this.snap);
     window.addEventListener('scroll', this.snap, { passive: true });
     window.addEventListener('pointermove', this.onPointer, { passive: true });
@@ -136,6 +184,7 @@ export class CompanionEngine {
     this.token++;
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.lookRaf);
+    cancelAnimationFrame(this.loopRaf);
     for (const t of this.timers) clearTimeout(t);
     clearTimeout(this.idleTimer);
     clearTimeout(this.ambientTimer);
@@ -158,6 +207,25 @@ export class CompanionEngine {
   }
 
   /**
+   * Switch avatar species (e.g. the look changed). Lands any trip in progress,
+   * clears species-specific classes and re-faces for the new art.
+   */
+  setSpecies(id: SpeciesId) {
+    const next = getSpecies(id);
+    if (next.id === this.species.id) return;
+    this.stopLoop(false);
+    this.species = next;
+    this.bird.dataset.locomotion = next.locomotion;
+    delete this.bird.dataset.face;
+    this.clearLifeClasses();
+    this.land(this.at);
+  }
+
+  currentSpecies(): SpeciesId {
+    return this.species.id;
+  }
+
+  /**
    * Replace the perch registry (e.g. after host mounts extra targets).
    * Lands on home if the current perch disappeared.
    */
@@ -172,6 +240,7 @@ export class CompanionEngine {
   setPaused(paused: boolean) {
     this.paused = paused;
     if (paused) {
+      this.stopLoop(true);
       clearTimeout(this.ambientTimer);
       clearTimeout(this.idleTimer);
       if (this.flying) this.land(this.at);
@@ -187,22 +256,94 @@ export class CompanionEngine {
   }
 
   /**
-   * Click/tap reaction: clears idle classes, plays a short startle / wave / flap,
-   * then resumes idle. No-op while flying or in still mode.
+   * Click/tap reaction: clears idle classes, plays one of the species' reactions
+   * (or the caller's pick), then resumes idle. No-op while flying or in still mode.
    */
   react(kind?: ClickReaction): void {
     if (this.destroyed || this.motion === 'still' || this.flying) return;
-    const pick: ClickReaction =
-      kind ?? (['startle', 'wave', 'flap'] as const)[Math.floor(Math.random() * 3)]!;
+    const hadLoop = this.stopLoop(true);
+    const options = this.species.reactions;
+    const pick: ClickReaction = kind ?? options[Math.floor(Math.random() * options.length)] ?? 'startle';
     this.clearLifeClasses();
     this.reacting = true;
     const cls = REACT_CLASS[pick];
     const ms = REACT_MS[pick];
     this.pulse(cls, ms);
+    if (pick === 'reroll') this.later(() => this.rollFace(), ms / 2);
     this.later(() => {
       this.reacting = false;
-      if (!this.paused && !this.flying) this.scheduleIdle(900);
+      if (!this.paused && !this.flying) {
+        this.scheduleIdle(900);
+        if (hadLoop) this.scheduleAmbient();
+      }
     }, ms);
+  }
+
+  /**
+   * Perform an act. One-shots play once and idle resumes; loops (`pace`,
+   * `sleep`, `listen`) run until `stopAct()`, a trip, the menu opening, or still
+   * motion. No-op while travelling or in still mode.
+   */
+  play(act: CompanionAct): void {
+    if (this.destroyed || this.motion === 'still') return;
+    if (isLoopAct(act)) {
+      if (this.flying) this.pendingLoop = act;
+      else this.startLoop(act);
+      return;
+    }
+    if (this.flying) return;
+    const hadLoop = this.stopLoop(true);
+    this.clearLifeClasses();
+    this.reacting = true;
+    const ms = ONE_SHOT_ACT_MS[act];
+    this.pulse(`cp-act-${act}`, ms);
+    if (act === 'flip') this.later(() => this.rollFace(), ms / 2);
+    this.later(() => {
+      this.reacting = false;
+      if (!this.paused && !this.flying && !this.loopAct) {
+        this.scheduleIdle(900);
+        if (hadLoop) this.scheduleAmbient();
+      }
+    }, ms);
+  }
+
+  /** End a running loop act and settle back on the perch. */
+  stopAct(): void {
+    this.pendingLoop = null;
+    if (!this.loopAct) return;
+    this.stopLoop(true);
+    if (!this.paused) {
+      this.scheduleIdle(900);
+      this.scheduleAmbient();
+    }
+  }
+
+  /** The loop act running now, if any. */
+  currentAct(): LoopAct | null {
+    return this.loopAct;
+  }
+
+  /**
+   * Travel to an element (it becomes a temporary perch: its top edge, centred),
+   * perform `then` on arrival, and head home after `dwellMs` (default 5 s).
+   */
+  async goTo(target: HTMLElement, opts: { then?: CompanionAct; dwellMs?: number } = {}): Promise<void> {
+    if (this.destroyed) return;
+    this.visitDwell = opts.dwellMs ?? 5000;
+    this.registry.byId[VISIT_PERCH_ID] = {
+      id: VISIT_PERCH_ID,
+      home: false,
+      ephemeral: false,
+      restMs: { min: this.visitDwell, max: this.visitDwell },
+      element: target,
+    };
+    await this.travel(VISIT_PERCH_ID);
+    if (this.at === VISIT_PERCH_ID && !this.flying && opts.then) this.play(opts.then);
+  }
+
+  /** Head back to the home perch (e.g. after `goTo`). */
+  async goHome(): Promise<void> {
+    await this.flyTo(this.registry.homeId);
   }
 
   anchor(): BirdAnchor {
@@ -218,8 +359,16 @@ export class CompanionEngine {
   }
 
   async flyTo(name: PerchId): Promise<void> {
-    if (this.destroyed || !this.registry.byId[name]) return;
     if (name === this.at && !this.flying) return;
+    await this.travel(name);
+  }
+
+  // ---- internals ----
+
+  /** Trip to a perch (by any locomotion). Same-perch trips re-aim, e.g. a new goTo target. */
+  private async travel(name: PerchId): Promise<void> {
+    if (this.destroyed || !this.registry.byId[name]) return;
+    this.stopLoop('keep');
     if (this.motion === 'still') {
       this.land(name);
       return;
@@ -241,7 +390,8 @@ export class CompanionEngine {
     setPerchShown(this.registry, name);
 
     const from = { ...this.pos };
-    const plan = planFlight(from, this.perchPoint(name), this.corner === 'bl' ? 1 : -1);
+    const plan = planTrip(this.species.locomotion, from, this.perchPoint(name), this.corner === 'bl' ? 1 : -1);
+    const upright = !!this.species.upright;
     const t0 = performance.now();
     let last = t0;
 
@@ -251,14 +401,18 @@ export class CompanionEngine {
         const dt = Math.min(48, now - last);
         last = now;
         const t = clamp((now - t0) / plan.durationMs, 0, 1);
-        const s = sampleFlight(plan, this.perchPoint(name), t);
-        this.flip = nextFacing(this.flip, s.vel.x, dt);
-        bird.classList.toggle('cp-flapping', s.phase === 'flap');
+        const s = plan.sample(this.perchPoint(name), t);
+        this.flip = upright ? 1 : nextFacing(this.flip, s.vel.x, dt);
+        bird.classList.toggle('cp-flapping', s.flap);
         bird.classList.toggle('cp-gliding', s.phase === 'glide');
         bird.classList.toggle('cp-flaring', s.phase === 'flare');
-        const bob = s.phase === 'flap' ? Math.sin(((now - t0) / 240) * Math.PI * 2) * 2.2 : 0;
-        this.rig.style.transform = `scale(${this.flip.toFixed(3)}, 1) rotate(${(-pitchFor(s.vel, s.phase)).toFixed(1)}deg)`;
-        this.place(s.pos.x, s.pos.y + bob);
+        bird.dataset.phase = s.phase;
+        // Spin is a world rotation, so it sits outside the mirror (continuous as
+        // the facing eases through 0); wrapped so a cut-short trip never unwinds.
+        const spin = wrapDegrees(s.spin);
+        this.rig.style.transform = `rotate(${spin.toFixed(1)}deg) scale(${this.flip.toFixed(3)}, 1) rotate(${(-s.pitch).toFixed(1)}deg)`;
+        this.setThread(s.thread, s.pos.y);
+        this.place(s.pos.x, s.pos.y);
         if (t < 1) this.raf = requestAnimationFrame(frame);
         else {
           this.touchDown(name, true);
@@ -269,11 +423,105 @@ export class CompanionEngine {
     });
   }
 
-  // ---- internals ----
+  private startLoop(act: LoopAct) {
+    if (this.loopAct === act) return;
+    this.stopLoop(false);
+    // Cut short any settle glide so the companion is on its perch.
+    cancelAnimationFrame(this.loopRaf);
+    this.snap();
+    this.clearLifeClasses();
+    clearTimeout(this.idleTimer);
+    // A goTo visit keeps its timer home; everything else stops wandering.
+    if (this.at !== VISIT_PERCH_ID) clearTimeout(this.ambientTimer);
+    this.loopAct = act;
+    this.bird.dataset.act = act;
+    if (act !== 'pace') return;
+    const { bird } = this;
+    const width = this.perch(this.at)?.element.getBoundingClientRect().width ?? 80;
+    const amp = clamp(width / 2 - 8, 24, 70);
+    const upright = !!this.species.upright;
+    const t0 = performance.now();
+    let last = t0;
+    const frame = (now: number) => {
+      if (this.loopAct !== 'pace' || this.destroyed) return;
+      const dt = Math.min(48, now - last);
+      last = now;
+      const s = samplePace(this.species.locomotion, now - t0, amp);
+      this.flip = upright ? 1 : nextFacing(this.flip, s.dir * 100, dt);
+      bird.classList.toggle('cp-flapping', s.flap);
+      if (s.phase) bird.dataset.phase = s.phase;
+      else delete bird.dataset.phase;
+      this.rig.style.transform = `rotate(${wrapDegrees(s.spin).toFixed(1)}deg) scale(${this.flip.toFixed(3)}, 1) rotate(${(-s.pitch).toFixed(1)}deg)`;
+      const p = this.perchPoint(this.at);
+      this.place(p.x + s.dx, p.y + s.dy);
+      this.loopRaf = requestAnimationFrame(frame);
+    };
+    this.loopRaf = requestAnimationFrame(frame);
+  }
+
+  /**
+   * End a loop act. For a pacing companion: `true` glides back onto the perch,
+   * `false` snaps there, `'keep'` leaves it where it is (a trip takes over).
+   */
+  /** Returns whether a loop was running. */
+  private stopLoop(ease: boolean | 'keep'): boolean {
+    const was = this.loopAct;
+    if (!was) return false;
+    this.loopAct = null;
+    cancelAnimationFrame(this.loopRaf);
+    const { bird } = this;
+    delete bird.dataset.act;
+    if (was !== 'pace') return true;
+    bird.classList.remove('cp-flapping');
+    delete bird.dataset.phase;
+    if (ease === 'keep') return true;
+    this.face(this.restFacing());
+    if (!ease || this.motion === 'still') {
+      this.snap();
+      return true;
+    }
+    const from = { ...this.pos };
+    const t0 = performance.now();
+    const step = (now: number) => {
+      if (this.loopAct || this.flying || this.destroyed) return;
+      const u = clamp((now - t0) / SETTLE_MS, 0, 1);
+      const k = u * u * (3 - 2 * u);
+      const p = this.perchPoint(this.at);
+      this.place(from.x + (p.x - from.x) * k, from.y + (p.y - from.y) * k);
+      if (u < 1) this.loopRaf = requestAnimationFrame(step);
+      else this.snap();
+    };
+    this.loopRaf = requestAnimationFrame(step);
+    return true;
+  }
 
   private restFacing(): number {
+    if (this.species.upright) return 1;
     // Face the page: art faces left, so the bottom-left corner mirrors it.
     return this.corner === 'bl' ? -1 : 1;
+  }
+
+  /**
+   * Thread length in viewBox units, from the rig's thread origin up to `anchorY`
+   * (screen px). Rigs without a `.cp-thread` simply ignore the variable.
+   */
+  private setThread(anchorY: number | null, feetY: number) {
+    const { style } = this.bird;
+    if (anchorY == null) {
+      style.setProperty('--cp-thread', '0');
+      return;
+    }
+    const scale = this.bird.offsetHeight / COMPANION_VIEWBOX.h || 1;
+    const units = Math.max(0, (feetY - anchorY) / scale - THREAD_DROP);
+    style.setProperty('--cp-thread', units.toFixed(1));
+  }
+
+  /** Dice-style rigs show `data-face`; pick a different face from the current one. */
+  private rollFace() {
+    if (this.species.locomotion !== 'roll') return;
+    const cur = Number(this.bird.dataset.face) || 5;
+    const next = 1 + ((cur + Math.floor(Math.random() * 5)) % 6);
+    this.bird.dataset.face = String(next);
   }
 
   private perch(name: PerchId): CompanionPerch | undefined {
@@ -302,7 +550,7 @@ export class CompanionEngine {
   }
 
   private snap = () => {
-    if (this.flying || this.destroyed) return;
+    if (this.flying || this.destroyed || this.loopAct === 'pace') return;
     const p = this.perchPoint(this.at);
     this.place(p.x, p.y);
     this.onSettle?.(this.anchor());
@@ -320,23 +568,39 @@ export class CompanionEngine {
 
   private touchDown(name: PerchId, animate: boolean) {
     const { bird } = this;
-    bird.classList.remove('cp-flapping', 'cp-gliding', 'cp-flaring', 'cp-crouch');
+    bird.classList.remove(...TRIP_CLASSES);
     bird.dataset.pose = 'perched';
+    delete bird.dataset.phase;
+    this.setThread(null, 0);
+    if (animate && this.species.locomotion === 'roll') this.rollFace();
     this.flying = false;
     this.at = name;
+    if (name !== VISIT_PERCH_ID) delete this.registry.byId[VISIT_PERCH_ID];
     setPerchShown(this.registry, name);
     // Land facing the way it flew, then turn to face the page (the CSS transition animates the turn).
     const rest = this.restFacing();
-    this.face(animate ? Math.sign(this.flip) || 1 : rest);
+    if (!animate) {
+      // Jump straight to the rest pose: no transition unwinding a mid-air tumble.
+      this.rig.style.transition = 'none';
+      this.face(rest);
+      void this.rig.getBoundingClientRect();
+      this.rig.style.transition = '';
+    } else this.face(Math.sign(this.flip) || 1);
     this.snap();
     if (animate) this.pulse('cp-land', LAND_MS);
     if (this.flip !== rest) {
       this.later(() => {
-        if (!this.flying) this.face(rest);
+        // Re-read: the species (and so its rest facing) may have changed meanwhile.
+        if (!this.flying) this.face(this.restFacing());
       }, 700);
     }
     this.scheduleIdle(1800);
     this.scheduleAmbient();
+    if (this.pendingLoop) {
+      const loop = this.pendingLoop;
+      this.pendingLoop = null;
+      if (this.motion !== 'still') this.startLoop(loop);
+    }
   }
 
   private applyMotion() {
@@ -349,6 +613,7 @@ export class CompanionEngine {
       bird.style.setProperty('--cp-px', '0px');
       bird.style.setProperty('--cp-py', '0px');
       this.clearLifeClasses();
+      this.stopLoop(false);
       if (this.flying || this.at !== this.registry.homeId) this.land(this.registry.homeId);
       return;
     }
@@ -361,25 +626,19 @@ export class CompanionEngine {
   }
 
   private clearLifeClasses() {
-    this.bird.classList.remove(...IDLE_CLASSES, ...REACT_CLASSES);
+    this.bird.classList.remove(...IDLE_CLASSES, ...REACT_CLASSES, ...ACT_CLASSES);
   }
 
   private scheduleIdle(delay: number) {
     clearTimeout(this.idleTimer);
-    if (this.motion === 'still' || this.paused || this.destroyed || this.reacting) return;
+    if (this.motion === 'still' || this.paused || this.destroyed || this.reacting || this.loopAct) return;
     this.idleTimer = setTimeout(() => {
       if (!this.flying && !this.paused && !this.reacting && document.visibilityState === 'visible') {
-        const r = Math.random();
-        if (r < 0.28) this.pulse('cp-blink', 200);
-        else if (r < 0.4) {
-          this.pulse('cp-blink', 200);
-          this.later(() => this.pulse('cp-blink', 200), 260);
-        } else if (r < 0.55) this.pulse('cp-tilt', 1550);
-        else if (r < 0.68) this.pulse('cp-look-around', 1800);
-        else if (r < 0.8) this.pulse('cp-wing-fidget', 720);
-        else if (r < 0.9) this.pulse('cp-flick', 480);
-        else if (r < 0.96) this.pulse('cp-ruffle', 600);
-        else this.pulse('cp-hop', 340);
+        const p = pickIdle(this.species.idle);
+        if (p) {
+          this.pulse(p.cls, p.ms);
+          if (p.double) this.later(() => this.pulse(p.cls, p.ms), p.ms + 60);
+        }
       }
       this.scheduleIdle(2400 + Math.random() * 4000);
     }, delay);
@@ -387,7 +646,15 @@ export class CompanionEngine {
 
   private scheduleAmbient() {
     clearTimeout(this.ambientTimer);
-    if (this.motion !== 'lively' || this.paused || this.flying || this.destroyed) return;
+    if (this.paused || this.flying || this.destroyed) return;
+    if (this.at === VISIT_PERCH_ID) {
+      // A goTo visit ends on its own in every motion mode.
+      this.ambientTimer = setTimeout(() => {
+        if (!this.paused && !this.flying && this.at === VISIT_PERCH_ID) void this.goHome();
+      }, this.visitDwell);
+      return;
+    }
+    if (this.motion !== 'lively' || this.loopAct) return;
     if (document.visibilityState !== 'visible') return;
     const perch = this.perch(this.at);
     const delay = perch ? restDelayFor(perch) : restDelayFor(this.at);

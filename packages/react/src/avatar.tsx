@@ -1,17 +1,21 @@
 /**
- * Companion artwork: parrot rig (Leaf / Midnight) and Owlet rig (Night / Lapis / Lamp).
+ * Companion artwork: parrot rig (Leaf / Midnight), Owlet rig (Night / Lapis / Lamp),
+ * and the newer species rigs in ./rigs (guru, hat, lantern, plane, hummingbird,
+ * raven, spider, dice). The look id picks the species.
  *
  * Art faces left in a 100×120 viewBox with the feet at (52, 88). Colours come from
  * `[data-companion-look]` custom properties in companion-core styles.
  */
 
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   COMPANION_LOOK_DEFAULT,
   COMPANION_VIEWBOX,
-  isOwlLook,
+  speciesForLook,
   type CompanionLook,
+  type SpeciesId,
 } from '@ashrithhc/companion-core';
+import { SPECIES_RIGS } from './rigs/index.js';
 
 export type { CompanionLook };
 export {
@@ -278,31 +282,70 @@ function OwlFlying() {
   );
 }
 
-/** The live rig: both poses; `data-pose` on an ancestor picks which one shows. */
+function SpeciesArt({ species, live }: { species: SpeciesId; live: boolean }): ReactNode {
+  if (species === 'owl') return live ? <><OwlPerched /><OwlFlying /></> : <OwlPerched />;
+  const Rig = SPECIES_RIGS[species];
+  if (Rig) return <Rig />;
+  return live ? <><ParrotPerched /><ParrotFlying /></> : <ParrotPerched />;
+}
+
+const SPARKS: [number, number, string][] = [
+  [20, 18, '#f2b134'],
+  [84, 14, '#e0533d'],
+  [12, 48, '#1a9d5a'],
+  [92, 44, '#7b4dd6'],
+  [52, 4, '#0f8f8a'],
+];
+
+/** Act effects (thinking dots, sleep Zs, cheer sparks, listening ring); hidden unless an act shows them. */
+function ActEffects() {
+  return (
+    <g className="cp-fx">
+      <g className="cp-fx-think">
+        <circle cx="70" cy="16" r="3" />
+        <circle cx="80" cy="11" r="3" />
+        <circle cx="90" cy="6" r="3" />
+      </g>
+      <g className="cp-fx-sleep">
+        <text x="72" y="26">
+          z
+        </text>
+        <text x="84" y="12">
+          Z
+        </text>
+      </g>
+      <g className="cp-fx-cheer">
+        {SPARKS.map(([x, y, c]) => (
+          <path
+            key={`${x}-${y}`}
+            fill={c}
+            d={`M${x} ${y - 6}l2 4.2 4.2 2-4.2 2-2 4.2-2-4.2-4.2-2 4.2-2z`}
+          />
+        ))}
+      </g>
+      <ellipse className="cp-fx-listen" cx="52" cy="58" rx="46" ry="40" />
+    </g>
+  );
+}
+
+/** The live rig: all poses; `data-pose` on an ancestor picks which one shows. */
 export function CompanionRig({ look, rigRef }: { look: CompanionLook; rigRef?: Ref<SVGGElement> }) {
-  const owl = isOwlLook(look);
+  const species = speciesForLook(look).id;
   return (
     <svg
       viewBox={`0 0 ${COMPANION_VIEWBOX.w} ${COMPANION_VIEWBOX.h}`}
       className="cp-svg"
       data-companion-look={look}
-      data-companion-species={owl ? 'owl' : 'parrot'}
+      data-companion-species={species}
       aria-hidden="true"
       focusable="false"
     >
       <g className="cp-bird" ref={rigRef}>
-        {owl ? (
-          <>
-            <OwlPerched />
-            <OwlFlying />
-          </>
-        ) : (
-          <>
-            <ParrotPerched />
-            <ParrotFlying />
-          </>
-        )}
+        <g className="cp-act">
+          <SpeciesArt species={species} live />
+        </g>
       </g>
+      <ActEffects />
     </svg>
   );
 }
@@ -320,7 +363,7 @@ export function CompanionAvatar({
   size?: number;
   className?: string;
 }) {
-  const owl = isOwlLook(look);
+  const species = speciesForLook(look).id;
   return (
     <svg
       viewBox="0 8 100 112"
@@ -328,11 +371,11 @@ export function CompanionAvatar({
       height={size}
       className={`cp-svg cp-static ${className}`}
       data-companion-look={look}
-      data-companion-species={owl ? 'owl' : 'parrot'}
+      data-companion-species={species}
       aria-hidden="true"
       focusable="false"
     >
-      {owl ? <OwlPerched /> : <ParrotPerched />}
+      <SpeciesArt species={species} live={false} />
     </svg>
   );
 }
