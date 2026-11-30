@@ -319,3 +319,68 @@ export function planTrip(locomotion: Locomotion, from: Point, to: Point, inward:
       return fly(from, to, inward);
   }
 }
+
+/** One frame of the `pace` loop: an offset from the perch point plus pose. */
+export type PaceSample = {
+  dx: number;
+  dy: number;
+  /** Art-frame pitch (positive = nose down), as in TripSample. */
+  pitch: number;
+  /** World spin in degrees (rolling species). */
+  spin: number;
+  /** Travel direction for facing: +1 right, -1 left. */
+  dir: 1 | -1;
+  /** Wings beating (`cp-flapping`). */
+  flap: boolean;
+  /** `data-phase` to expose for CSS (legs scuttle, brim flutter), or null. */
+  phase: TripPhase | null;
+};
+
+/** Back-and-forth period along the perch. */
+export const PACE_PERIOD_MS = 3200;
+/** Ease-in time so the pace never starts with a jump. */
+export const PACE_RAMP_MS = 350;
+
+/**
+ * Pacing "while loading" in each species' own way: birds hop-walk, hoverers
+ * hover, levitators float, rollers roll, rappellers scuttle, the hat skids and
+ * the paper plane circles above its perch. `amp` is the half-width in px.
+ */
+export function samplePace(locomotion: Locomotion, ms: number, amp: number): PaceSample {
+  const ramp = smooth(clamp(ms / PACE_RAMP_MS, 0, 1));
+  const ph = (ms / PACE_PERIOD_MS) * Math.PI * 2;
+  const x = Math.sin(ph) * amp;
+  const dir: 1 | -1 = Math.cos(ph) >= 0 ? 1 : -1;
+  const s = ms / 1000;
+  const out = (dx: number, dy: number, rest: Partial<PaceSample> = {}): PaceSample => ({
+    dx: dx * ramp,
+    dy: dy * ramp,
+    pitch: (rest.pitch ?? 0) * ramp,
+    spin: rest.spin ?? 0,
+    dir: rest.dir ?? dir,
+    flap: rest.flap ?? false,
+    phase: rest.phase ?? null,
+  });
+  switch (locomotion) {
+    case 'hover':
+      return out(x, -16 + Math.sin(ms / 90) * 1.2, { flap: true, pitch: 8 * Math.cos(ph) * dir });
+    case 'levitate':
+      return out(x, -10 - Math.sin(s * 2) * 3, { pitch: Math.sin(s * 1.4) * 4 });
+    case 'roll':
+      return out(x, -Math.abs(Math.sin(s * 6)) * 4, { spin: ((x * ramp) / 17) * (180 / Math.PI) });
+    case 'rappel':
+      return out(x, Math.sin(ms / 25) * 0.6, { phase: 'crawl' });
+    case 'wind':
+      return out(x, -Math.abs(Math.sin(s * 5)) * 8, { pitch: Math.sin(s * 5) * 10, phase: 'whip' });
+    case 'glide': {
+      const a = (ms / 2400) * Math.PI * 2;
+      const vx = -Math.cos(a);
+      return out(-Math.sin(a) * amp * 1.1, -36 + Math.cos(a) * 16 - 16, {
+        dir: vx >= 0 ? 1 : -1,
+        pitch: Math.sin(a) * 14,
+      });
+    }
+    default:
+      return out(x, -Math.abs(Math.sin(s * 7)) * 6);
+  }
+}

@@ -1,0 +1,121 @@
+/**
+ * Acts: animations a host can ask the companion to perform, and the cue sheet
+ * that maps app events to acts. Every species performs every act; species
+ * flavour lives in styles.css (`cp-act-*` classes and `data-act`).
+ */
+
+/** Plays once, then idle resumes. */
+export type OneShotAct = 'dance' | 'flip' | 'nod' | 'shake' | 'cheer' | 'bow' | 'think' | 'point';
+
+/** Runs until stopped (`stop()`, a trip, the menu opening, or still motion). */
+export type LoopAct = 'pace' | 'sleep' | 'listen';
+
+export type CompanionAct = OneShotAct | LoopAct;
+
+/** Durations in ms; must match the `cp-act-*` keyframes in styles.css. */
+export const ONE_SHOT_ACT_MS: Record<OneShotAct, number> = {
+  dance: 1600,
+  flip: 900,
+  nod: 700,
+  shake: 650,
+  cheer: 1100,
+  bow: 1300,
+  think: 1800,
+  point: 1200,
+};
+
+export const ONE_SHOT_ACTS = Object.keys(ONE_SHOT_ACT_MS) as OneShotAct[];
+export const LOOP_ACTS: LoopAct[] = ['pace', 'sleep', 'listen'];
+export const COMPANION_ACTS: CompanionAct[] = [...ONE_SHOT_ACTS, ...LOOP_ACTS];
+
+export function isLoopAct(value: unknown): value is LoopAct {
+  return value === 'pace' || value === 'sleep' || value === 'listen';
+}
+
+export function isCompanionAct(value: unknown): value is CompanionAct {
+  return typeof value === 'string' && (COMPANION_ACTS as string[]).includes(value);
+}
+
+/**
+ * App events the host can map to acts.
+ * - click:   the avatar is clicked or tapped
+ * - open:    the menu opens
+ * - select:  a menu item is chosen (an item's own `act` wins)
+ * - busy:    work starts via `whileBusy()` (usually a loop such as `pace`)
+ * - success / error: that work settles
+ * - idle:    no user activity for `idleMs`
+ * - cue:     a cue bubble appears
+ * - route:   the host's `pathname` changes
+ * - typing:  the user types into the ask bar
+ */
+export type CompanionActEvent =
+  | 'click'
+  | 'open'
+  | 'select'
+  | 'busy'
+  | 'success'
+  | 'error'
+  | 'idle'
+  | 'cue'
+  | 'route'
+  | 'typing';
+
+export const COMPANION_ACT_EVENTS: CompanionActEvent[] = [
+  'click',
+  'open',
+  'select',
+  'busy',
+  'success',
+  'error',
+  'idle',
+  'cue',
+  'route',
+  'typing',
+];
+
+/**
+ * What an event does: an act, `react` (one of the species' own click
+ * reactions), or `none`. For `click`, `menu` opens the menu and
+ * `menu+<act|react>` does both.
+ */
+export type ActCue = CompanionAct | 'react' | 'none' | 'menu' | `menu+${CompanionAct | 'react'}`;
+
+export type CompanionActsConfig = Partial<Record<CompanionActEvent, ActCue>>;
+
+/**
+ * Kit defaults. `click: 'menu+react'` keeps the original behaviour (a species
+ * reaction, then the menu).
+ */
+export const DEFAULT_COMPANION_ACTS: Record<CompanionActEvent, ActCue> = {
+  click: 'menu+react',
+  open: 'none',
+  select: 'flip',
+  busy: 'pace',
+  success: 'cheer',
+  error: 'shake',
+  idle: 'sleep',
+  cue: 'react',
+  route: 'none',
+  typing: 'listen',
+};
+
+export function mergeCompanionActs(config?: CompanionActsConfig): Record<CompanionActEvent, ActCue> {
+  return { ...DEFAULT_COMPANION_ACTS, ...config };
+}
+
+export type ResolvedCue = {
+  /** Open (toggle) the menu. Only meaningful for `click`. */
+  menu: boolean;
+  /** Act to perform, `react` for a species reaction, or null for nothing. */
+  act: CompanionAct | 'react' | null;
+};
+
+/** Parse a cue; unknown strings resolve to nothing. */
+export function resolveCue(cue: ActCue | string | null | undefined): ResolvedCue {
+  if (!cue || cue === 'none') return { menu: false, act: null };
+  if (cue === 'menu') return { menu: true, act: null };
+  const menu = cue.startsWith('menu+');
+  const rest = menu ? cue.slice(5) : cue;
+  if (rest === 'react') return { menu, act: 'react' };
+  return { menu, act: isCompanionAct(rest) ? rest : null };
+}

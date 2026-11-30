@@ -36,7 +36,44 @@ export {
   type SpeciesId,
 } from './species.js';
 
-export { planTrip, type TripPhase, type TripPlan, type TripSample } from './locomotion.js';
+export {
+  PACE_PERIOD_MS,
+  PACE_RAMP_MS,
+  planTrip,
+  samplePace,
+  type PaceSample,
+  type TripPhase,
+  type TripPlan,
+  type TripSample,
+} from './locomotion.js';
+
+export {
+  COMPANION_ACT_EVENTS,
+  COMPANION_ACTS,
+  DEFAULT_COMPANION_ACTS,
+  isCompanionAct,
+  isLoopAct,
+  LOOP_ACTS,
+  mergeCompanionActs,
+  ONE_SHOT_ACT_MS,
+  ONE_SHOT_ACTS,
+  resolveCue,
+  type ActCue,
+  type CompanionAct,
+  type CompanionActEvent,
+  type CompanionActsConfig,
+  type LoopAct,
+  type OneShotAct,
+  type ResolvedCue,
+} from './acts.js';
+
+export {
+  createCompanionController,
+  type CompanionCommand,
+  type CompanionController,
+  type CompanionTarget,
+  type WhileBusyOptions,
+} from './controller.js';
 
 export {
   createCompanionCueBus,
@@ -71,6 +108,7 @@ export {
 export {
   CompanionEngine,
   ParrotEngine,
+  VISIT_PERCH_ID,
   type BirdAnchor,
   type ClickReaction,
   type EngineElements,
