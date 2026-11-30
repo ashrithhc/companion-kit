@@ -289,6 +289,45 @@ function SpeciesArt({ species, live }: { species: SpeciesId; live: boolean }): R
   return live ? <><ParrotPerched /><ParrotFlying /></> : <ParrotPerched />;
 }
 
+const SPARKS: [number, number, string][] = [
+  [20, 18, '#f2b134'],
+  [84, 14, '#e0533d'],
+  [12, 48, '#1a9d5a'],
+  [92, 44, '#7b4dd6'],
+  [52, 4, '#0f8f8a'],
+];
+
+/** Act effects (thinking dots, sleep Zs, cheer sparks, listening ring); hidden unless an act shows them. */
+function ActEffects() {
+  return (
+    <g className="cp-fx">
+      <g className="cp-fx-think">
+        <circle cx="70" cy="16" r="3" />
+        <circle cx="80" cy="11" r="3" />
+        <circle cx="90" cy="6" r="3" />
+      </g>
+      <g className="cp-fx-sleep">
+        <text x="72" y="26">
+          z
+        </text>
+        <text x="84" y="12">
+          Z
+        </text>
+      </g>
+      <g className="cp-fx-cheer">
+        {SPARKS.map(([x, y, c]) => (
+          <path
+            key={`${x}-${y}`}
+            fill={c}
+            d={`M${x} ${y - 6}l2 4.2 4.2 2-4.2 2-2 4.2-2-4.2-4.2-2 4.2-2z`}
+          />
+        ))}
+      </g>
+      <ellipse className="cp-fx-listen" cx="52" cy="58" rx="46" ry="40" />
+    </g>
+  );
+}
+
 /** The live rig: all poses; `data-pose` on an ancestor picks which one shows. */
 export function CompanionRig({ look, rigRef }: { look: CompanionLook; rigRef?: Ref<SVGGElement> }) {
   const species = speciesForLook(look).id;
@@ -302,8 +341,11 @@ export function CompanionRig({ look, rigRef }: { look: CompanionLook; rigRef?: R
       focusable="false"
     >
       <g className="cp-bird" ref={rigRef}>
-        <SpeciesArt species={species} live />
+        <g className="cp-act">
+          <SpeciesArt species={species} live />
+        </g>
       </g>
+      <ActEffects />
     </svg>
   );
 }

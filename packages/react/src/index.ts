@@ -1,11 +1,26 @@
 export {
   type ActionProvider,
+  type CompanionActionRegistry,
   type CompanionMenuContext,
   type CompanionMenuItem,
+  type CompanionMenuSection,
   type CompanionMode,
+  createCompanionActionRegistry,
   type GetMenuItems,
+  menuItemKey,
   resolveMenuItems,
 } from './actions.js';
+
+export { CompanionProvider, useCompanion, useCompanionActions } from './CompanionProvider.js';
+
+export {
+  buildSections,
+  type CompanionMenuLabels,
+  type CompanionMenuLayout,
+  type KitEntry,
+} from './CompanionMenu.js';
+
+export { COMPANION_GREETINGS, speciesGreeting } from './greetings.js';
 
 export {
   CompanionAvatar,
@@ -27,8 +42,10 @@ export {
   CompanionParrot,
   CompanionRestoreChip,
   useCompanionPrefsStore,
+  type CompanionHostMenuLabels,
   type CompanionHostPerch,
   type CompanionHostProps,
+  type CompanionKitItem,
   type CompanionLinkRenderProps,
   type CompanionPerchTarget,
 } from './CompanionHost.js';
@@ -85,4 +102,17 @@ export {
   type CompanionSpecies,
   type Locomotion,
   type SpeciesId,
+  COMPANION_ACTS,
+  createCompanionController,
+  DEFAULT_COMPANION_ACTS,
+  LOOP_ACTS,
+  ONE_SHOT_ACTS,
+  type ActCue,
+  type CompanionAct,
+  type CompanionActEvent,
+  type CompanionActsConfig,
+  type CompanionController,
+  type LoopAct,
+  type OneShotAct,
+  type WhileBusyOptions,
 } from '@ashrithhc/companion-core';

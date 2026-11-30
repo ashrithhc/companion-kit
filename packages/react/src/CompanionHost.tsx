@@ -1,63 +1,64 @@
 'use client';
 
 import {
-  COMPANION_LOOK_DEFAULT,
-  CompanionEngine,
-  createDefaultPerchDefs,
-  DEFAULT_HOME_PERCH_ID,
-  DEFAULT_TOP_PERCH_ID,
-  mergePerchDefs,
+  type ActCue,
   type BirdAnchor,
+  COMPANION_LOOK_DEFAULT,
+  COMPANION_SPECIES_IDS,
+  type CompanionActsConfig,
+  type CompanionController,
+  CompanionEngine,
   type CompanionLook,
   type CompanionMotion,
   type CompanionPerchDef,
   type CompanionPrefs,
   type CompanionPrefsStore,
-  type PerchId,
+  createCompanionController,
   createCompanionPrefsStore,
+  createDefaultPerchDefs,
+  DEFAULT_HOME_PERCH_ID,
+  DEFAULT_TOP_PERCH_ID,
   defaultCompanionPrefsStore,
+  defaultLookFor,
+  isLoopAct,
+  type LoopAct,
+  mergeCompanionActs,
+  mergePerchDefs,
+  ONE_SHOT_ACT_MS,
+  type PerchId,
+  resolveCue,
+  type SpeciesId,
   speciesForLook,
 } from '@ashrithhc/companion-core';
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type ActionProvider,
+  type CompanionMenuContext,
   type CompanionMenuItem,
   type CompanionMode,
+  createCompanionActionRegistry,
   type GetMenuItems,
   resolveMenuItems,
 } from './actions.js';
 import { CompanionRig } from './avatar.js';
+import {
+  CompanionMenu,
+  type CompanionLinkRenderProps,
+  type CompanionMenuLabels,
+  type CompanionMenuLayout,
+  type KitEntry,
+  MENU_WIDTH,
+} from './CompanionMenu.js';
+import { useCompanionContext } from './CompanionProvider.js';
 
-export type CompanionLinkRenderProps = {
-  href: string;
-  children: ReactNode;
-  className?: string;
-  role?: string;
-  tabIndex?: number;
-  onClick?: () => void;
-  onMouseEnter?: () => void;
-};
+export type { CompanionLinkRenderProps };
 
 /**
  * Where a named perch lands: a DOM node, a ref, or a CSS selector.
  * Omit `target` for kit-rendered `home` / `top` rails.
  */
-export type CompanionPerchTarget =
-  | HTMLElement
-  | RefObject<Element | null>
-  | string;
+export type CompanionPerchTarget = HTMLElement | RefObject<Element | null> | string;
 
 /** Host perch registration. Merged over kit defaults by `id`. */
 export type CompanionHostPerch = Omit<CompanionPerchDef, 'id'> & {
@@ -65,9 +66,19 @@ export type CompanionHostPerch = Omit<CompanionPerchDef, 'id'> & {
   target?: CompanionPerchTarget;
 };
 
+/** Kit controls at the foot of the menu. */
+export type CompanionKitItem = 'avatar' | 'quiet' | 'home' | 'hide';
+
+export type CompanionHostMenuLabels = CompanionMenuLabels & {
+  avatar?: string;
+  quiet?: string;
+  wake?: string;
+  home?: string;
+};
+
 export type CompanionHostProps = {
   mode?: CompanionMode;
-  /** Preferred: inject menu items from host IA. */
+  /** Preferred: inject menu items from host IA (may be async). */
   getMenuItems?: GetMenuItems;
   /** Alternate shape for the same injection. */
   actionProvider?: ActionProvider;
@@ -111,6 +122,33 @@ export type CompanionHostProps = {
   onCueDismiss?: () => void;
   /** Aria label for the cue dismiss control. */
   cueDismissLabel?: string;
+
+  /** Cue sheet: which act each app event plays. Merged over DEFAULT_COMPANION_ACTS. */
+  acts?: CompanionActsConfig;
+  /** Controller to direct the companion from outside React (defaults to the provider's). */
+  controller?: CompanionController;
+  /** Current path; passed to menu providers and fires the `route` cue when it changes. */
+  pathname?: string | null;
+  /** Extra data handed to menu providers as `ctx.data` (selection, role, plan, …). */
+  menuContext?: Record<string, unknown>;
+  /** `sections` (default), `ask` (search + ask bar) or `ring` (quick actions around the avatar). */
+  menuLayout?: CompanionMenuLayout;
+  /** Line at the top of the menu, in the avatar's voice. See `speciesGreeting`. */
+  greeting?: string | null | ((ctx: CompanionMenuContext) => string | null | undefined);
+  /** Kit controls at the foot of the menu. Default `['hide']`. */
+  kitItems?: CompanionKitItem[];
+  /** Avatars offered by the `avatar` kit item. Default: all species. */
+  avatarChoices?: readonly SpeciesId[];
+  /** Ask-bar fallback: called with the query when nothing matches the user's intent. */
+  onAsk?: (query: string) => void;
+  /** User inactivity before the `idle` cue plays. 0 turns it off. Default 3 minutes. */
+  idleMs?: number;
+  /** Menu copy (section headings, ask bar, kit items). */
+  menuLabels?: CompanionHostMenuLabels;
+  /** Move recently chosen places into a "Recent" section on long menus. Default false. */
+  showRecent?: boolean;
+  /** Change this value to re-read menu items while the menu is open (e.g. live badges). */
+  menuKey?: unknown;
 };
 
 function resolvePerchTarget(target: CompanionPerchTarget | undefined): HTMLElement | null {
@@ -141,8 +179,6 @@ function usePrefersReducedMotion(): boolean {
 
 type MenuPos = { top: number; left: number };
 
-const MENU_WIDTH = 224;
-
 function menuPosition(anchor: BirdAnchor, corner: CompanionPrefs['corner'], menuHeight: number): MenuPos {
   const { box } = anchor;
   const gap = 6;
@@ -159,6 +195,25 @@ function defaultRenderLink({ href, children, className, role, tabIndex, onClick,
     </a>
   );
 }
+
+function readStored<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStored(key: string, value: unknown) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage blocked: the change still applies to this page.
+  }
+}
+
+const QUIET_MS = 60 * 60 * 1000;
 
 /** Compact restore control when the companion is hidden via prefs. */
 export function CompanionRestoreChip({
@@ -204,6 +259,19 @@ export function CompanionHost({
   cueText = null,
   onCueDismiss,
   cueDismissLabel = 'Dismiss',
+  acts: actsProp,
+  controller: controllerProp,
+  pathname = null,
+  menuContext,
+  menuLayout = 'sections',
+  greeting = null,
+  kitItems = ['hide'],
+  avatarChoices = COMPANION_SPECIES_IDS,
+  onAsk,
+  idleMs = 180_000,
+  menuLabels = {},
+  showRecent = false,
+  menuKey,
 }: CompanionHostProps) {
   const menuId = useId();
   const birdRef = useRef<HTMLButtonElement>(null);
@@ -219,8 +287,28 @@ export function CompanionHost({
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<MenuPos | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [menuAnchor, setMenuAnchor] = useState<BirdAnchor | null>(null);
+  const [items, setItems] = useState<CompanionMenuItem[] | null>([]);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [quietUntil, setQuietUntil] = useState(0);
+  const [registryTick, setRegistryTick] = useState(0);
   const reducedMotion = usePrefersReducedMotion();
+
+  const context = useCompanionContext();
+  const internal = useMemo(
+    () => ({ controller: createCompanionController(), registry: createCompanionActionRegistry() }),
+    [],
+  );
+  const controller = controllerProp ?? context?.controller ?? internal.controller;
+  const registry = context?.registry ?? internal.registry;
+  const actsRef = useRef(mergeCompanionActs(actsProp));
+  actsRef.current = mergeCompanionActs(actsProp);
+  const providersRef = useRef({ getMenuItems, actionProvider, menuContext });
+  providersRef.current = { getMenuItems, actionProvider, menuContext };
+  /** Wait before resuming a busy loop after the menu closes (lets a select act finish). */
+  const busyDelayRef = useRef(0);
+  /** Loop act held back while the menu is open (it would walk away from the menu). */
+  const heldLoopRef = useRef<LoopAct | null>(null);
 
   const perchDefs = useMemo(() => {
     const extras: CompanionPerchDef[] = (perchesProp ?? []).map(({ id, home, restMs, ephemeral }) => ({
@@ -236,14 +324,26 @@ export function CompanionHost({
   const kitRendersHome = !perchesProp?.some((p) => p.id === DEFAULT_HOME_PERCH_ID && p.target != null);
   const kitRendersTop = !perchesProp?.some((p) => p.id === DEFAULT_TOP_PERCH_ID && p.target != null);
 
+  const recentKey = `${prefsStore.key}.recent`;
+  const quietKey = `${prefsStore.key}.quietUntil`;
+
   useEffect(() => {
     setMounted(true);
     setPrefs(prefsStore.get());
+    setRecentIds(readStored<string[]>(recentKey, []));
+    setQuietUntil(readStored<number>(quietKey, 0));
     return prefsStore.subscribe(setPrefs);
-  }, [prefsStore]);
+  }, [prefsStore, recentKey, quietKey]);
+
+  const quiet = quietUntil > Date.now();
+  useEffect(() => {
+    if (!quiet) return;
+    const t = setTimeout(() => setQuietUntil(0), quietUntil - Date.now());
+    return () => clearTimeout(t);
+  }, [quiet, quietUntil]);
 
   const shown = mounted && !!prefs?.visible && !hidden;
-  const motion: CompanionMotion = reducedMotion ? 'still' : (prefs?.motion ?? 'lively');
+  const motion: CompanionMotion = reducedMotion || quiet ? 'still' : (prefs?.motion ?? 'lively');
   const corner = prefs?.corner ?? 'br';
   const look: CompanionLook = lookProp ?? prefs?.look ?? COMPANION_LOOK_DEFAULT;
   const species = speciesForLook(look).id;
@@ -254,11 +354,22 @@ export function CompanionHost({
   const cornerRef = useRef(corner);
   cornerRef.current = corner;
 
+  /** Play whatever a cue maps to (menu part ignored). */
+  const perform = useCallback((cue: ActCue | undefined) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const { act } = resolveCue(cue);
+    if (act === 'react') engine.react();
+    else if (act) engine.play(act);
+  }, []);
+
   const placeMenu = useCallback((anchor?: BirdAnchor) => {
     const engine = engineRef.current;
     if (!openRef.current || !engine) return;
+    const a = anchor ?? engine.anchor();
     const height = menuRef.current?.offsetHeight ?? 0;
-    setMenuPos(menuPosition(anchor ?? engine.anchor(), cornerRef.current, height));
+    setMenuAnchor(a);
+    setMenuPos(menuPosition(a, cornerRef.current, height));
   }, []);
 
   const collectPerchElements = useCallback((): Record<PerchId, HTMLElement> => {
@@ -315,9 +426,93 @@ export function CompanionHost({
     engine.setPerches(perchDefs, collectPerchElements());
   }, [perchDefs, collectPerchElements, shown]);
 
+  // Controller commands (useCompanion / whileBusy / goTo …).
+  useEffect(
+    () =>
+      controller.subscribe((cmd) => {
+        const engine = engineRef.current;
+        if (!engine) return;
+        switch (cmd.type) {
+          case 'play':
+            if (cmd.act === 'react') engine.react();
+            else if (openRef.current && isLoopAct(cmd.act)) heldLoopRef.current = cmd.act;
+            else engine.play(cmd.act);
+            break;
+          case 'stop':
+            heldLoopRef.current = null;
+            engine.stopAct();
+            break;
+          case 'event': {
+            const { act } = resolveCue(actsRef.current[cmd.event]);
+            // A loop would walk away from an open menu; it starts when the menu closes.
+            if (openRef.current && act && isLoopAct(act)) {
+              heldLoopRef.current = act;
+              return;
+            }
+            perform(actsRef.current[cmd.event]);
+            break;
+          }
+          case 'goTo': {
+            const el = typeof cmd.target === 'string' ? document.querySelector(cmd.target) : cmd.target;
+            if (el instanceof HTMLElement) {
+              setOpen(false);
+              void engine.goTo(el, { then: cmd.then, dwellMs: cmd.dwellMs });
+            }
+            break;
+          }
+          case 'home':
+            void engine.goHome();
+            break;
+        }
+      }),
+    [controller, perform],
+  );
+
+  // Page actions can change while the menu is open.
+  useEffect(() => registry.subscribe(() => setRegistryTick((n) => n + 1)), [registry]);
+
+  // Resolve menu items when the menu opens (and when page actions change).
   useEffect(() => {
+    if (!open) return;
+    const { getMenuItems: g, actionProvider: a, menuContext: data } = providersRef.current;
+    const ctx: CompanionMenuContext = { mode, pathname, species, look, data };
+    const page = registry.list();
+    const res = resolveMenuItems({ getMenuItems: g, actionProvider: a }, ctx);
+    if (Array.isArray(res)) {
+      setItems([...page, ...res]);
+      return;
+    }
+    let live = true;
+    setItems(null);
+    res.then(
+      (list) => live && setItems([...page, ...list]),
+      () => live && setItems(page),
+    );
+    return () => {
+      live = false;
+    };
+  }, [open, mode, pathname, species, look, registry, registryTick, menuKey]);
+
+  useEffect(() => {
+    if (open) requestAnimationFrame(() => placeMenu());
+  }, [items, open, placeMenu]);
+
+  useEffect(() => {
+    const wasOpen = openRef.current;
     openRef.current = open;
     engineRef.current?.setPaused(open);
+    if (open) {
+      perform(actsRef.current.open);
+    } else if (wasOpen && heldLoopRef.current) {
+      const delay = busyDelayRef.current;
+      busyDelayRef.current = 0;
+      const t = setTimeout(() => {
+        const held = heldLoopRef.current;
+        heldLoopRef.current = null;
+        if (held && !openRef.current) engineRef.current?.play(held);
+      }, delay);
+      return () => clearTimeout(t);
+    }
     if (!open) return;
     const raf = requestAnimationFrame(() => placeMenu());
     const onKey = (e: KeyboardEvent) => {
@@ -339,21 +534,72 @@ export function CompanionHost({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onPointer);
     };
-  }, [open, placeMenu]);
-
-  useEffect(() => {
-    if (!open || !menuPos) return;
-    const items = menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
-    items?.[activeIndex]?.focus();
-  }, [open, menuPos, activeIndex]);
+  }, [open, placeMenu, perform, controller]);
 
   useEffect(() => {
     if (!shown) setOpen(false);
   }, [shown]);
 
-  const entries = useMemo(
-    () => resolveMenuItems({ getMenuItems, actionProvider }, { mode }),
-    [getMenuItems, actionProvider, mode],
+  // Cue bubble appears.
+  useEffect(() => {
+    if (cueText) perform(actsRef.current.cue);
+  }, [cueText, perform]);
+
+  // Route change (skip the first render).
+  const firstPath = useRef(true);
+  useEffect(() => {
+    if (firstPath.current) {
+      firstPath.current = false;
+      return;
+    }
+    perform(actsRef.current.route);
+  }, [pathname, perform]);
+
+  // Idle: no pointer / key / scroll activity for idleMs.
+  useEffect(() => {
+    if (!shown || !idleMs) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let idleAct: string | null = null;
+    let last = 0;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (openRef.current || controller.isBusy()) return arm();
+        const { act } = resolveCue(actsRef.current.idle);
+        perform(actsRef.current.idle);
+        idleAct = act && isLoopAct(act) ? act : null;
+      }, idleMs);
+    };
+    const onActivity = () => {
+      const now = Date.now();
+      if (idleAct) {
+        const engine = engineRef.current;
+        if (engine?.currentAct() === idleAct) engine.stopAct();
+        idleAct = null;
+      } else if (now - last < 500) return;
+      last = now;
+      arm();
+    };
+    const events = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'wheel', 'touchstart'] as const;
+    for (const e of events) window.addEventListener(e, onActivity, { passive: true });
+    arm();
+    return () => {
+      clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, onActivity);
+    };
+  }, [shown, idleMs, perform, controller]);
+
+  const onTyping = useCallback(
+    (typing: boolean) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      const { act } = resolveCue(actsRef.current.typing);
+      if (!act || act === 'react') return;
+      if (typing) {
+        if (engine.currentAct() !== act) engine.play(act);
+      } else if (isLoopAct(act) && engine.currentAct() === act) engine.stopAct();
+    },
+    [],
   );
 
   if (!shown || !prefs) return null;
@@ -363,8 +609,21 @@ export function CompanionHost({
     prefsStore.set({ visible: false });
   };
 
+  const remember = (item: CompanionMenuItem) => {
+    const key = item.id ?? item.href;
+    if (!showRecent || !key) return;
+    const next = [key, ...recentIds.filter((k) => k !== key)].slice(0, 8);
+    setRecentIds(next);
+    writeStored(recentKey, next);
+  };
+
   const selectItem = (item: CompanionMenuItem) => {
     setOpen(false);
+    remember(item);
+    const cue = (item.act ?? actsRef.current.select) as ActCue;
+    const { act } = resolveCue(cue);
+    busyDelayRef.current = act && act !== 'react' && !isLoopAct(act) ? ONE_SHOT_ACT_MS[act] : 0;
+    perform(cue);
     if (item.onSelect) {
       item.onSelect();
       return;
@@ -372,31 +631,44 @@ export function CompanionHost({
     if (item.href && onNavigate) onNavigate(item.href);
   };
 
-  const onMenuKeyDown = (e: ReactKeyboardEvent) => {
-    const actionable = entries.length + 1;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setActiveIndex((i) => (i + 1) % actionable);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActiveIndex((i) => (i - 1 + actionable) % actionable);
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      setActiveIndex(0);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      setActiveIndex(actionable - 1);
-    } else if (e.key === 'Tab') {
-      setOpen(false);
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      if (activeIndex >= entries.length) hide();
-      else {
-        const item = entries[activeIndex];
-        if (item) selectItem(item);
-      }
+  const kit: KitEntry[] = kitItems.flatMap((id): KitEntry[] => {
+    switch (id) {
+      case 'avatar':
+        return lookProp ? [] : [{ id, label: menuLabels.avatar ?? 'Change avatar', onSelect: () => {} }];
+      case 'quiet':
+        return [
+          {
+            id,
+            label: quiet ? (menuLabels.wake ?? 'Wake up') : (menuLabels.quiet ?? 'Quiet for 1 hour'),
+            checked: quiet,
+            onSelect: () => {
+              const until = quiet ? 0 : Date.now() + QUIET_MS;
+              setQuietUntil(until);
+              writeStored(quietKey, until);
+              setOpen(false);
+            },
+          },
+        ];
+      case 'home':
+        return [
+          {
+            id,
+            label: menuLabels.home ?? 'Send home',
+            onSelect: () => {
+              setOpen(false);
+              void engineRef.current?.goHome();
+            },
+          },
+        ];
+      default:
+        return [{ id: 'hide', label: hideLabel, onSelect: hide }];
     }
-  };
+  });
+
+  const greetingText =
+    typeof greeting === 'function'
+      ? (greeting({ mode, pathname, species, look, data: menuContext }) ?? null)
+      : greeting;
 
   const aria =
     menuLabel ??
@@ -404,82 +676,40 @@ export function CompanionHost({
 
   const menu = open
     ? createPortal(
-        <div
-          ref={menuRef}
+        <CompanionMenu
           id={menuId}
-          role="menu"
-          aria-label="Companion shortcuts"
-          className="cp-menu"
-          style={
-            menuPos
-              ? {
-                  position: 'fixed',
-                  zIndex: 40,
-                  width: MENU_WIDTH,
-                  top: menuPos.top,
-                  left: menuPos.left,
+          menuRef={menuRef}
+          layout={menuLayout}
+          items={items}
+          greeting={greetingText}
+          overview={menuOverview}
+          kit={kit}
+          recentIds={showRecent ? recentIds : []}
+          pos={menuPos}
+          anchor={menuAnchor}
+          corner={corner}
+          species={species}
+          look={look}
+          avatarChoices={avatarChoices}
+          onPickAvatar={(id) => {
+            setOpen(false);
+            if (id !== species) prefsStore.set({ look: defaultLookFor(id) });
+          }}
+          onAsk={
+            onAsk
+              ? (q) => {
+                  setOpen(false);
+                  onAsk(q);
                 }
-              : { position: 'fixed', zIndex: 40, width: MENU_WIDTH, visibility: 'hidden', top: 0, left: 0 }
+              : undefined
           }
-          onKeyDown={onMenuKeyDown}
-        >
-          {menuOverview ? <p className="cp-menu-overview">{menuOverview}</p> : null}
-          {menuOverview ? <div className="cp-menu-sep" role="separator" /> : null}
-          {entries.map((item, i) => {
-            const key = item.id ?? item.href ?? `${item.label}-${i}`;
-            const className = activeIndex === i ? 'cp-menu-item cp-menu-item-active' : 'cp-menu-item';
-            const body = (
-              <>
-                <span>
-                  {item.group ? <span className="cp-sr-only">{item.group}: </span> : null}
-                  {item.label}
-                </span>
-                {item.badge != null && item.badge !== 0 && item.badge !== '' ? (
-                  <span className="cp-menu-badge">{item.badge}</span>
-                ) : null}
-              </>
-            );
-            if (item.href && !item.onSelect) {
-              return (
-                <div key={key}>
-                  {renderLink({
-                    href: item.href,
-                    role: 'menuitem',
-                    tabIndex: activeIndex === i ? 0 : -1,
-                    className,
-                    onClick: () => selectItem(item),
-                    onMouseEnter: () => setActiveIndex(i),
-                    children: body,
-                  })}
-                </div>
-              );
-            }
-            return (
-              <button
-                key={key}
-                type="button"
-                role="menuitem"
-                tabIndex={activeIndex === i ? 0 : -1}
-                className={className}
-                onClick={() => selectItem(item)}
-                onMouseEnter={() => setActiveIndex(i)}
-              >
-                {body}
-              </button>
-            );
-          })}
-          <div className="cp-menu-sep" role="separator" />
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={activeIndex === entries.length ? 0 : -1}
-            className={activeIndex === entries.length ? 'cp-menu-item cp-menu-item-active' : 'cp-menu-item'}
-            onClick={hide}
-            onMouseEnter={() => setActiveIndex(entries.length)}
-          >
-            {hideLabel}
-          </button>
-        </div>,
+          onTyping={onTyping}
+          onSelect={selectItem}
+          onReposition={() => requestAnimationFrame(() => placeMenu())}
+          onClose={() => setOpen(false)}
+          renderLink={renderLink}
+          labels={menuLabels}
+        />,
         document.body,
       )
     : null;
@@ -512,10 +742,14 @@ export function CompanionHost({
         className="cp-companion"
         data-companion-dock=""
         onClick={() => {
-          engineRef.current?.react();
-          setActiveIndex(0);
-          setMenuPos(null);
-          setOpen((v) => !v);
+          const { menu: opensMenu, act } = resolveCue(actsRef.current.click);
+          const engine = engineRef.current;
+          if (act === 'react') engine?.react();
+          else if (act) engine?.play(act);
+          if (opensMenu) {
+            setMenuPos(null);
+            setOpen((v) => !v);
+          }
         }}
       >
         <span className="cp-halo" aria-hidden="true" />
