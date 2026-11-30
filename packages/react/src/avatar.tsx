@@ -1,5 +1,5 @@
 /**
- * Companion artwork: parrot rig (Leaf / Midnight) and owl rig (Night / Lapis / Lamp).
+ * Companion artwork: parrot rig (Leaf / Midnight) and Owlet rig (Night / Lapis / Lamp).
  *
  * Art faces left in a 100×120 viewBox with the feet at (52, 88). Colours come from
  * `[data-companion-look]` custom properties in companion-core styles.
@@ -90,60 +90,189 @@ function ParrotFlying() {
   );
 }
 
-/** Compact owl perched pose — round body, facial disc, ear tufts. */
+/*
+ * Owl rig ("Owlet"): round body, heart-shaped facial disc, scalloped breast.
+ * Detail paths (breast marks, disc rays, scallops) are generated once at module
+ * load from a fixed seed, so every render is identical. No gradients: looks are
+ * pure token swaps, so several looks can share a page (Settings picker).
+ */
+const r2 = (n: number) => +n.toFixed(2);
+/** Mirror a path across the owl's centre line (x = 52). */
+const mirror = (d: string) => d.replace(/(-?\d+\.?\d*) (-?\d+\.?\d*)/g, (_m, x, y) => `${r2(104 - Number(x))} ${y}`);
+
+function owlMarks(cx: number, cy: number, rx: number, ry: number): { stars: string; drops: string } {
+  let s = 11;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  let stars = '';
+  let drops = '';
+  for (let row = 0, y = cy - ry + 7; y < cy + ry - 3; y += 4.6, row++) {
+    for (let x = cx - rx; x <= cx + rx; x += 5) {
+      const xx = x + (row % 2 ? 2.5 : 0) + (rnd() - 0.5) * 1.2;
+      const yy = y + (rnd() - 0.5) * 1.2;
+      if (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 > 0.72) continue;
+      const k = 0.65 + rnd() * 0.45;
+      const t = k * 0.9;
+      stars +=
+        `M${r2(xx)} ${r2(yy - 1.6 * t)}L${r2(xx + 0.42 * t)} ${r2(yy - 0.42 * t)}L${r2(xx + 1.6 * t)} ${r2(yy)}` +
+        `L${r2(xx + 0.42 * t)} ${r2(yy + 0.42 * t)}L${r2(xx)} ${r2(yy + 1.6 * t)}L${r2(xx - 0.42 * t)} ${r2(yy + 0.42 * t)}` +
+        `L${r2(xx - 1.6 * t)} ${r2(yy)}L${r2(xx - 0.42 * t)} ${r2(yy - 0.42 * t)}Z`;
+      drops +=
+        `M${r2(xx)} ${r2(yy - 1.3 * k)}C${r2(xx + k)} ${r2(yy)} ${r2(xx + 0.9 * k)} ${r2(yy + 1.2 * k)} ${r2(xx)} ${r2(yy + 1.4 * k)}` +
+        `C${r2(xx - 0.9 * k)} ${r2(yy + 1.2 * k)} ${r2(xx - k)} ${r2(yy)} ${r2(xx)} ${r2(yy - 1.3 * k)}Z`;
+    }
+  }
+  return { stars, drops };
+}
+
+function owlRays(ex: number, ey: number, r1: number, r2_: number, side: -1 | 1): string {
+  let d = '';
+  for (let i = 0; i < 9; i++) {
+    const t = (((side < 0 ? 110 : -70) + i * 17.5) * Math.PI) / 180;
+    d += `M${r2(ex + Math.cos(t) * r1)} ${r2(ey + Math.sin(t) * r1)}L${r2(ex + Math.cos(t) * r2_)} ${r2(ey + Math.sin(t) * r2_)}`;
+  }
+  return d;
+}
+
+function owlScallops(): string {
+  let d = '';
+  for (let row = 0, y = 62; y <= 85; y += 4.4, row++) {
+    for (let x = 38; x <= 66; x += 5) {
+      const xx = x + (row % 2 ? 2.5 : 0);
+      if (((xx - 52) / 14.5) ** 2 + ((y - 72) / 16) ** 2 > 0.8) continue;
+      d += `M${r2(xx - 2.4)} ${r2(y)}q2.4 2.6 4.8 0`;
+    }
+  }
+  return d;
+}
+
+const OWL_MARKS = owlMarks(52, 72, 12, 15);
+const OWL_RAYS = owlRays(41.5, 33.5, 8.2, 10, -1) + owlRays(58.5, 33.5, 8.2, 10, 1);
+const OWL_SCALLOPS = owlScallops();
+const OWL_WING = 'M34 54C26 60 25 75 29 85C31 90 35 93 39.5 93.5C39 86 39 75 41 65C42 59 39 55 34 54Z';
+const OWL_WING_LINES = 'M30 79C31.5 84 34 89 37.5 92M31.5 70C33 74 35 76 37.5 77M31 63C32.5 66 34.5 68 37 69';
+const OWL_SPOTS: [number, number][] = [
+  [33, 60],
+  [31.5, 67],
+  [32, 74],
+];
+
+/** Eye: dark socket, iris, and a shadow crescent under the brow. */
+function OwlEye({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <>
+      <circle className="cp-c-socket" cx={x} cy={y} r={r2(r + 1)} />
+      <circle className="cp-c-iris" cx={x} cy={y} r={r} />
+      <path
+        className="cp-c-irshade"
+        d={`M${r2(x - r)} ${y}A${r} ${r} 0 0 1 ${r2(x + r)} ${y}C${r2(x + r * 0.5)} ${r2(y - r * 0.32)} ${r2(x - r * 0.5)} ${r2(y - r * 0.32)} ${r2(x - r)} ${y}Z`}
+      />
+    </>
+  );
+}
+
+/** Pupil + glints; lives inside `.cp-pupil` so the engine's gaze offset moves it. */
+function OwlPupil({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <>
+      <circle className="cp-c-ink" cx={r2(x - r * 0.1)} cy={r2(y + r * 0.06)} r={r2(r * 0.54)} />
+      <circle className="cp-c-glint" cx={r2(x - r * 0.34)} cy={r2(y - r * 0.3)} r={r2(r * 0.22)} />
+      <circle className="cp-c-glint2" cx={r2(x + r * 0.22)} cy={r2(y + r * 0.32)} r={r2(r * 0.1)} />
+    </>
+  );
+}
+
+/** Owlet perched pose: front-facing, feet at (52, 88). */
 function OwlPerched() {
   return (
     <g className="cp-perched">
-      <g className="cp-c-feet">
-        <path d="M46 86 q-2 4 -5 5" />
-        <path d="M55 86 q1 4 -2 5" />
+      <g className="cp-tail">
+        <path className="cp-c-tail" d="M46 86C46 92 48 96 52 97C56 96 58 92 58 86Z" />
       </g>
       <g className="cp-torso">
-        <ellipse className="cp-c-body" cx="52" cy="68" rx="22" ry="26" />
-        <ellipse className="cp-c-belly" cx="48" cy="72" rx="12" ry="16" />
-        <path className="cp-c-wing" d="M62 52 C74 56 78 72 72 88 C66 78 60 66 58 56Z" />
-        <path className="cp-c-accent" d="M68 70 C72 78 74 84 72 88 C68 82 64 76 62 70Z" />
-        <path className="cp-c-tail" d="M58 88 L70 110 Q74 112 72 106 L62 90Z" />
+        <path className="cp-c-body" d="M52 44C70 44 78 58 77 71C76 83 66 90 52 90C38 90 28 83 27 71C26 58 34 44 52 44Z" />
+        <path className="cp-c-shade" d="M63 47C72 52 77.5 61 77 71C76 83 66 90 52 90C63 85 69.5 77 70 67C70.5 58 67.5 51 63 47Z" />
+        <path className="cp-c-belly" d="M52 54C62 54 68 63 68 72C68 82 61 88 52 88C43 88 36 82 36 72C36 63 42 54 52 54Z" />
+        <path className="cp-c-scallop" d={OWL_SCALLOPS} />
+        <path className="cp-c-star" d={OWL_MARKS.stars} />
+        <path className="cp-c-drop" d={OWL_MARKS.drops} />
+        <path className="cp-c-wing" d={OWL_WING} />
+        <path className="cp-c-wing" d={mirror(OWL_WING)} />
+        <path className="cp-c-line" d={OWL_WING_LINES + mirror(OWL_WING_LINES)} />
+        {OWL_SPOTS.map(([x, y]) => (
+          <g key={y}>
+            <ellipse className="cp-c-spot" cx={x} cy={y} rx="1" ry="0.75" />
+            <ellipse className="cp-c-spot" cx={104 - x} cy={y} rx="1" ry="0.75" />
+          </g>
+        ))}
         <g className="cp-head-look">
           <g className="cp-head-anim">
-            <circle className="cp-c-body" cx="48" cy="36" r="18" />
-            <ellipse className="cp-c-ring" cx="46" cy="38" rx="14" ry="13" />
-            <path className="cp-c-crown" d="M34 24 C36 14 42 12 46 18 C42 16 38 18 34 24Z" />
-            <path className="cp-c-crown" d="M52 18 C58 12 64 14 66 24 C62 18 58 16 52 18Z" />
-            <ellipse className="cp-c-cheek" cx="38" cy="42" rx="4" ry="3" />
-            <ellipse className="cp-c-cheek" cx="56" cy="42" rx="4" ry="3" />
-            <circle className="cp-c-ink" cx="40" cy="36" r="3.2" />
-            <circle className="cp-c-ink" cx="52" cy="36" r="3.2" />
-            <circle className="cp-c-glint" cx="39" cy="35" r="1" />
-            <circle className="cp-c-glint" cx="51" cy="35" r="1" />
-            <path className="cp-c-beak" d="M46 40 L42 46 L50 46Z" />
+            <path
+              className="cp-c-tuft"
+              d="M31 23C30.6 17.5 32.6 14 36 12.6C36 15.6 37.2 18 39.4 19.6ZM73 23C73.4 17.5 71.4 14 68 12.6C68 15.6 66.8 18 64.6 19.6Z"
+            />
+            <path className="cp-c-body" d="M28 35C28 22 37 14 50 14C63 14 72 22 72 35C72 47 62 55 50 55C38 55 28 47 28 35Z" />
+            <path className="cp-c-shade" d="M63 18C69 22 72 28 72 35C72 47 62 55 50 55C60 51 66 44 67 36C67.6 29 66 23 63 18Z" />
+            <path className="cp-c-disc" d="M50 24C45 17 32 18 32 31C32 43 41 51 50 51C59 51 68 43 68 31C68 18 55 17 50 24Z" />
+            <path className="cp-c-ray" d={OWL_RAYS} />
+            <path className="cp-c-ridge" d="M50 24.5V36" />
+            <ellipse className="cp-c-cheek" cx="36.5" cy="43.5" rx="3.2" ry="1.9" />
+            <ellipse className="cp-c-cheek" cx="63.5" cy="43.5" rx="3.2" ry="1.9" />
+            <OwlEye x={41.5} y={33.5} r={6} />
+            <OwlEye x={58.5} y={33.5} r={6} />
+            <g className="cp-pupil">
+              <OwlPupil x={41.5} y={33.5} r={6} />
+              <OwlPupil x={58.5} y={33.5} r={6} />
+            </g>
+            <g className="cp-lid">
+              <circle className="cp-c-disc" cx="41.5" cy="33.5" r="7.2" />
+              <circle className="cp-c-disc" cx="58.5" cy="33.5" r="7.2" />
+            </g>
+            <path className="cp-c-beak" d="M48 38.6C49 37.3 51 37.3 52 38.6L50.7 43.8C50.4 44.6 49.6 44.6 49.3 43.8Z" />
+            <path className="cp-c-hi" d="M48.9 38.7C49.4 38.2 50 38.1 50.4 38.4L49.7 41.2Z" />
           </g>
         </g>
+      </g>
+      <g className="cp-owl-feet">
+        <ellipse className="cp-c-toe" cx="46" cy="88" rx="3.9" ry="2.5" />
+        <ellipse className="cp-c-toe" cx="58" cy="88" rx="3.9" ry="2.5" />
+        <path
+          className="cp-c-talon"
+          d="M43.8 89.4q-1 2.6-2.8 3.6M46.2 90q0 2.8-1.2 4M48.6 89.4q1 2.6.4 3.8M55.4 89.4q-1 2.6-.4 3.8M57.8 90q0 2.8 1.2 4M60.2 89.4q1 2.6 2.8 3.6"
+        />
       </g>
     </g>
   );
 }
 
+const OWL_FLY_WING = 'M48 56C52 42 64 26 84 14C85 18 84 21 82 23L89 22C87 27 84 30 81 32L88 33C85 37 81 40 77 42L82 44C78 49 71 53 64 57Z';
+
+/** Owlet in flight: side view facing left, face turned to the viewer. */
 function OwlFlying() {
   return (
     <g className="cp-flying">
       <g className="cp-wing-far">
-        <path className="cp-c-wing-far" d="M40 58 C42 40 58 24 78 16 C76 24 72 30 68 34 L74 32 C70 40 66 46 64 52Z" />
+        <path className="cp-c-wing-far" d={OWL_FLY_WING} />
       </g>
-      <ellipse className="cp-c-body" cx="48" cy="60" rx="28" ry="14" />
-      <ellipse className="cp-c-belly" cx="44" cy="64" rx="16" ry="8" />
-      <path className="cp-c-tail" d="M72 60 L98 68 Q100 72 96 72 L72 64Z" />
-      <circle className="cp-c-body" cx="28" cy="56" r="12" />
-      <ellipse className="cp-c-ring" cx="28" cy="56" rx="9" ry="8" />
-      <circle className="cp-c-ink" cx="24" cy="54" r="2.4" />
-      <circle className="cp-c-ink" cx="32" cy="54" r="2.4" />
-      <circle className="cp-c-glint" cx="23" cy="53" r="0.7" />
-      <path className="cp-c-beak" d="M28 58 L24 62 L32 62Z" />
-      <path className="cp-c-crown" d="M18 48 C20 42 24 40 26 44" />
-      <path className="cp-c-crown" d="M30 44 C34 40 38 42 40 48" />
+      <path className="cp-c-tail" d="M74 59C84 58 93 60 97 64C93 68 84 69 74 66Z" />
+      <path className="cp-c-body" d="M24 58C28 49 42 47 56 49C70 51 80 55 84 61C78 68 64 71 50 69C37 68 26 65 24 58Z" />
+      <path className="cp-c-belly" d="M30 62C42 69 58 71 74 66C62 73 42 74 30 62Z" />
+      <path className="cp-c-talon" d="M54 69q2 3 5 3M58.5 69q2 3 5 2.6" />
+      <circle className="cp-c-body" cx="28" cy="52" r="13" />
+      <path className="cp-c-disc" d="M26.4 47C24 43.6 17.4 44 17.4 50.6C17.4 56.6 22 60.6 26.4 60.6C30.8 60.6 35.4 56.6 35.4 50.6C35.4 44 28.8 43.6 26.4 47Z" />
+      <OwlEye x={22} y={52} r={3.6} />
+      <OwlEye x={30.8} y={52} r={3.6} />
+      <g className="cp-pupil">
+        <OwlPupil x={22} y={52} r={3.6} />
+        <OwlPupil x={30.8} y={52} r={3.6} />
+      </g>
+      <path className="cp-c-beak" d="M24.8 55.4C25.5 54.5 26.9 54.5 27.6 55.4L26.6 59.6C26.4 60.2 26 60.2 25.8 59.6Z" />
       <g className="cp-wing-near">
-        <path className="cp-c-wing" d="M50 54 C58 38 72 24 90 14 C88 22 84 28 80 32 L86 30 C82 38 78 44 76 50Z" />
-        <path className="cp-c-accent" d="M90 14 C88 22 84 28 80 32 L76 28 C82 22 86 18 90 14Z" />
+        <path className="cp-c-wing" d={OWL_FLY_WING} />
+        <path className="cp-c-wingbar" d="M48 56C52 46 60 36 71 27C69 36 66 44 63 52C58 53.5 53 55 48 56Z" />
+        <path className="cp-c-line" d="M64 50C70 43 76 35 82 25M70 48C75 43 80 38 85 34M60 44C63 40 66 36 69 33" />
+        <ellipse className="cp-c-spot" cx="56" cy="50" rx="1" ry="0.7" />
+        <ellipse className="cp-c-spot" cx="60" cy="44" rx="1" ry="0.7" />
+        <ellipse className="cp-c-spot" cx="64" cy="38" rx="1" ry="0.7" />
       </g>
     </g>
   );
