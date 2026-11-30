@@ -79,6 +79,8 @@ export type CompanionHostProps = {
   cueText?: string | null;
   /** Dismiss handler for the cue bubble. */
   onCueDismiss?: () => void;
+  /** Aria label for the cue dismiss control. */
+  cueDismissLabel?: string;
 };
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(true);
@@ -155,6 +157,7 @@ export function CompanionHost({
   menuOverview = null,
   cueText = null,
   onCueDismiss,
+  cueDismissLabel = 'Dismiss',
 }: CompanionHostProps) {
   const menuId = useId();
   const birdRef = useRef<HTMLButtonElement>(null);
@@ -430,7 +433,7 @@ export function CompanionHost({
               }}
             >
               {onCueDismiss ? (
-                <button type="button" className="cp-cue-dismiss" aria-label="Dismiss" onClick={onCueDismiss}>
+                <button type="button" className="cp-cue-dismiss" aria-label={cueDismissLabel} onClick={onCueDismiss}>
                   ×
                 </button>
               ) : null}
