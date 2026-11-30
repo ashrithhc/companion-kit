@@ -103,6 +103,32 @@ The owl rig ("Owlet") is a round owl with a heart-shaped facial disc, scalloped 
 
 Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
 
+## Acts and menus
+
+Map app events to animations and let pages add their own menu items:
+
+```tsx
+<CompanionProvider>
+  <CompanionHost
+    acts={{ click: 'menu+dance', select: 'flip', busy: 'pace' }}
+    menuLayout="sections" // or 'ask' | 'ring'
+    greeting={speciesGreeting}
+    kitItems={['avatar', 'quiet', 'hide']}
+    pathname={pathname}
+    getMenuItems={navItems}
+  />
+  <Inbox />
+</CompanionProvider>
+
+// in a page
+useCompanionActions([{ id: 'sum', label: 'Summarise this thread', icon: 'S', onSelect: summarise }]);
+const companion = useCompanion();
+await companion.whileBusy(save()); // paces, then cheers or shakes
+companion.goTo('#compose', { then: 'point' });
+```
+
+Hosts that pass none of these props keep the original flat menu and click behaviour. Details: [docs/acts-and-menus.md](docs/acts-and-menus.md).
+
 ## Perches (landing places)
 
 By default the host paints the classic **home** (bottom corner) and **top** rails. Register more (or replace those) via `perches`:
