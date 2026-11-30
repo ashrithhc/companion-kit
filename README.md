@@ -84,6 +84,8 @@ Parrot: **Leaf**, **Midnight**. Owl: **Night** (Bhavishya default), **Lapis**, *
 
 Looks are `[data-companion-look]` CSS tokens; owl looks switch to the owl SVG rig. Pass `defaults: { look: 'night' }` / `OWL_LOOKS` in settings for owl hosts.
 
+The owl rig ("Owlet") is a round owl with a heart-shaped facial disc, scalloped breast and wing spots. It has its own eyelid (`cp-lid`, pivot set per species) and pupil group (`cp-pupil`), so the engine's blink and gaze work on owls as well as parrots. On top of the shared tokens, owl looks set `--cp-shade`, `--cp-disc`, `--cp-rim`, `--cp-ray`, `--cp-socket`, `--cp-iris`, `--cp-glint2`, `--cp-tuft`, `--cp-spot`, `--cp-star`, `--cp-drop`, `--cp-scallop`, `--cp-toe`, `--cp-talon` and `--cp-wingbar`; set a mark token (`--cp-star`, `--cp-drop`) to `transparent` to hide that layer. The art uses no gradients, so different looks can share a page.
+
 Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
 
 ## Dialogue skill (optional, off by default)
