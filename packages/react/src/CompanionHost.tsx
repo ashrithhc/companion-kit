@@ -3,11 +3,17 @@
 import {
   CompanionEngine,
   COMPANION_LOOK_DEFAULT,
+  createDefaultPerchDefs,
+  DEFAULT_HOME_PERCH_ID,
+  DEFAULT_TOP_PERCH_ID,
+  mergePerchDefs,
   type BirdAnchor,
   type CompanionLook,
   type CompanionMotion,
+  type CompanionPerchDef,
   type CompanionPrefs,
   type CompanionPrefsStore,
+  type PerchId,
   createCompanionPrefsStore,
   defaultCompanionPrefsStore,
 } from '@ashrithhc/companion-core';
@@ -21,6 +27,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -42,6 +49,21 @@ export type CompanionLinkRenderProps = {
   onMouseEnter?: () => void;
 };
 
+/**
+ * Where a named perch lands: a DOM node, a ref, or a CSS selector.
+ * Omit `target` for kit-rendered `home` / `top` rails.
+ */
+export type CompanionPerchTarget =
+  | HTMLElement
+  | RefObject<Element | null>
+  | string;
+
+/** Host perch registration. Merged over kit defaults by `id`. */
+export type CompanionHostPerch = Omit<CompanionPerchDef, 'id'> & {
+  id: PerchId;
+  target?: CompanionPerchTarget;
+};
+
 export type CompanionHostProps = {
   mode?: CompanionMode;
   /** Preferred: inject menu items from host IA. */
@@ -61,6 +83,11 @@ export type CompanionHostProps = {
   look?: CompanionLook;
   /** Prefs store; default is `companion.prefs`. Pass a product-scoped key. */
   prefsStore?: CompanionPrefsStore;
+  /**
+   * Extra / override landing places. Kit still supplies `home` + `top` corner
+   * rails unless you replace them with the same ids. See docs/perches-and-idle-motion.md.
+   */
+  perches?: CompanionHostPerch[];
   /** Navigate when a menu item has href and no onSelect. */
   onNavigate?: (href: string) => void;
   /**
@@ -72,6 +99,20 @@ export type CompanionHostProps = {
   /** Label for the hide action at the bottom of the menu. */
   hideLabel?: string;
 };
+
+function resolvePerchTarget(target: CompanionPerchTarget | undefined): HTMLElement | null {
+  if (target == null) return null;
+  if (typeof target === 'string') {
+    if (typeof document === 'undefined') return null;
+    const found = document.querySelector(target);
+    return found instanceof HTMLElement ? found : null;
+  }
+  if (typeof target === 'object' && 'current' in target) {
+    const el = target.current;
+    return el instanceof HTMLElement ? el : null;
+  }
+  return target;
+}
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(true);
@@ -141,6 +182,7 @@ export function CompanionHost({
   waitingCount = 0,
   look: lookProp,
   prefsStore = defaultCompanionPrefsStore,
+  perches: perchesProp,
   onNavigate,
   renderLink = defaultRenderLink,
   menuLabel,
@@ -154,12 +196,28 @@ export function CompanionHost({
   const menuRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<CompanionEngine | null>(null);
   const openRef = useRef(false);
+  const perchesPropRef = useRef(perchesProp);
+  perchesPropRef.current = perchesProp;
   const [prefs, setPrefs] = useState<CompanionPrefs | null>(null);
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState<MenuPos | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const reducedMotion = usePrefersReducedMotion();
+
+  const perchDefs = useMemo(() => {
+    const extras: CompanionPerchDef[] = (perchesProp ?? []).map(({ id, home, restMs, ephemeral }) => ({
+      id,
+      home,
+      restMs,
+      ephemeral,
+    }));
+    return mergePerchDefs(extras, createDefaultPerchDefs());
+  }, [perchesProp]);
+
+  /** Kit still paints home/top unless the host supplies a target for that id. */
+  const kitRendersHome = !perchesProp?.some((p) => p.id === DEFAULT_HOME_PERCH_ID && p.target != null);
+  const kitRendersTop = !perchesProp?.some((p) => p.id === DEFAULT_TOP_PERCH_ID && p.target != null);
 
   useEffect(() => {
     setMounted(true);
@@ -182,23 +240,40 @@ export function CompanionHost({
     setMenuPos(menuPosition(anchor ?? engine.anchor(), cornerRef.current, height));
   }, []);
 
+  const collectPerchElements = useCallback((): Record<PerchId, HTMLElement> => {
+    const elements: Record<PerchId, HTMLElement> = {};
+    if (kitRendersHome && homeRef.current) elements[DEFAULT_HOME_PERCH_ID] = homeRef.current;
+    if (kitRendersTop && topRef.current) elements[DEFAULT_TOP_PERCH_ID] = topRef.current;
+    for (const p of perchesPropRef.current ?? []) {
+      const el = resolvePerchTarget(p.target);
+      if (el) elements[p.id] = el;
+    }
+    return elements;
+  }, [kitRendersHome, kitRendersTop]);
+
   useLayoutEffect(() => {
     if (!shown) return;
     const bird = birdRef.current;
     const rig = rigRef.current;
-    const home = homeRef.current;
-    const top = topRef.current;
-    if (!bird || !rig || !home || !top) return;
+    if (!bird || !rig) return;
+    const elements = collectPerchElements();
+    const homeReady = perchDefs.some((d) => d.home && elements[d.id]);
+    if (!homeReady) return;
     const engine = new CompanionEngine(
-      { bird, rig, home, top },
-      { corner: cornerRef.current, motion: motionRef.current, onSettle: (a) => placeMenu(a) },
+      { bird, rig, perches: elements },
+      {
+        corner: cornerRef.current,
+        motion: motionRef.current,
+        perchDefs,
+        onSettle: (a) => placeMenu(a),
+      },
     );
     engineRef.current = engine;
     return () => {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [shown, placeMenu]);
+  }, [shown, placeMenu, perchDefs, collectPerchElements]);
 
   useEffect(() => {
     engineRef.current?.setMotion(motion);
@@ -209,10 +284,15 @@ export function CompanionHost({
   }, [corner]);
 
   useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || !shown) return;
+    engine.setPerches(perchDefs, collectPerchElements());
+  }, [perchDefs, collectPerchElements, shown]);
+
+  useEffect(() => {
     openRef.current = open;
     engineRef.current?.setPaused(open);
     if (!open) return;
-    engineRef.current?.hop();
     const raf = requestAnimationFrame(() => placeMenu());
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -380,8 +460,22 @@ export function CompanionHost({
 
   return (
     <>
-      <div ref={homeRef} className={`cp-perch cp-perch-home cp-perch-${corner}`} data-companion-perch="home" aria-hidden="true" />
-      <div ref={topRef} className={`cp-perch cp-perch-top cp-perch-${corner}`} data-companion-perch="top" aria-hidden="true" />
+      {kitRendersHome ? (
+        <div
+          ref={homeRef}
+          className={`cp-perch cp-perch-home cp-perch-${corner}`}
+          data-companion-perch="home"
+          aria-hidden="true"
+        />
+      ) : null}
+      {kitRendersTop ? (
+        <div
+          ref={topRef}
+          className={`cp-perch cp-perch-top cp-perch-${corner}`}
+          data-companion-perch="top"
+          aria-hidden="true"
+        />
+      ) : null}
       <button
         ref={birdRef}
         type="button"
@@ -392,6 +486,7 @@ export function CompanionHost({
         className="cp-companion"
         data-companion-dock=""
         onClick={() => {
+          engineRef.current?.react();
           setActiveIndex(0);
           setMenuPos(null);
           setOpen((v) => !v);
