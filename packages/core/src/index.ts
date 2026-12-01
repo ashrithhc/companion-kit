@@ -76,6 +76,17 @@ export {
 } from './controller.js';
 
 export {
+  buildPortalRegistry,
+  getPortal,
+  PORTAL_ENTER_MS,
+  PORTAL_EXIT_MS,
+  type CompanionPortal,
+  type CompanionPortalDef,
+  type PortalId,
+  type PortalRegistry,
+} from './portals.js';
+
+export {
   createCompanionCueBus,
   type CompanionCue,
   type CompanionCueBus,

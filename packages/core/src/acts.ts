@@ -5,7 +5,19 @@
  */
 
 /** Plays once, then idle resumes. */
-export type OneShotAct = 'dance' | 'flip' | 'nod' | 'shake' | 'cheer' | 'bow' | 'think' | 'point';
+export type OneShotAct =
+  | 'dance'
+  | 'flip'
+  | 'nod'
+  | 'shake'
+  | 'cheer'
+  | 'bow'
+  | 'think'
+  | 'point'
+  /** Dragon: plume of fire (also in the dragon react catalog). */
+  | 'breatheFire'
+  /** Cobra: hood flare + tongue flick (also in the cobra react catalog). */
+  | 'hiss';
 
 /** Runs until stopped (`stop()`, a trip, the menu opening, or still motion). */
 export type LoopAct = 'pace' | 'sleep' | 'listen';
@@ -22,6 +34,8 @@ export const ONE_SHOT_ACT_MS: Record<OneShotAct, number> = {
   bow: 1300,
   think: 1800,
   point: 1200,
+  breatheFire: 1100,
+  hiss: 900,
 };
 
 export const ONE_SHOT_ACTS = Object.keys(ONE_SHOT_ACT_MS) as OneShotAct[];

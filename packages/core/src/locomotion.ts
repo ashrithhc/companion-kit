@@ -27,7 +27,11 @@ export type TripPhase =
   | 'crawl'
   | 'climb'
   | 'drop'
-  | 'hop';
+  | 'hop'
+  | 'trot'
+  | 'jump'
+  | 'slither'
+  | 'coil';
 
 export type TripSample = {
   pos: Point;
@@ -297,6 +301,71 @@ function roll(from: Point, to: Point, inward: 1 | -1): TripPlan {
   };
 }
 
+/** Ground trot with hop/jumps (bob, penguin). Stays near the ground line. */
+function walk(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const hops = clamp(Math.round(dist / 220), 2, 5);
+  const bulge = bulgeFor(from, to, inward, 0.35, 50);
+  return {
+    locomotion: 'walk',
+    from,
+    durationMs: clamp(900 + dist * 1.15, 1400, 3200),
+    sample: withVelocity((target, t) => {
+      const i = Math.min(hops - 1, Math.floor(t * hops));
+      const s = t * hops - i;
+      const a = { x: lerp(from.x, target.x, i / hops), y: lerp(from.y, target.y, i / hops) };
+      const b = { x: lerp(from.x, target.x, (i + 1) / hops), y: lerp(from.y, target.y, (i + 1) / hops) };
+      // Alternate a low trot step with a taller jump.
+      const jump = i % 2 === 1;
+      const h = jump ? Math.abs(a.y - b.y) * 0.35 + 52 : Math.abs(a.y - b.y) * 0.15 + 14;
+      const lift = h * 4 * s * (1 - s);
+      const phase: TripPhase = jump ? (s < 0.85 ? 'jump' : 'hop') : s < 0.15 || s > 0.85 ? 'hop' : 'trot';
+      return {
+        pos: {
+          x: lerp(a.x, b.x, ease(s)) + bulge * Math.sin(Math.PI * t),
+          y: lerp(a.y, b.y, ease(s)) - lift,
+        },
+        phase,
+        flap: false,
+        pitch: jump ? -8 * Math.sin(Math.PI * s) : 4 * Math.sin(Math.PI * s),
+        spin: 0,
+        thread: null,
+      };
+    }),
+  };
+}
+
+/** Ground slither with a lateral sine wave (cobra). */
+function crawl(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const bulge = bulgeFor(from, to, inward, 0.5, 70);
+  const nx = -dy / dist;
+  const ny = dx / dist;
+  return {
+    locomotion: 'crawl',
+    from,
+    durationMs: clamp(1100 + dist * 1.4, 1600, 3600),
+    sample: withVelocity((target, t) => {
+      const u = ease(t);
+      const wave = 18 * Math.sin(3.5 * Math.PI * t) * Math.sin(Math.PI * t);
+      const across = {
+        x: lerp(from.x, target.x, u) + nx * wave + bulge * Math.sin(Math.PI * u),
+        y: lerp(from.y, target.y, u) + ny * wave * 0.35,
+      };
+      return {
+        pos: across,
+        phase: t < 0.08 || t > 0.92 ? 'coil' : 'slither',
+        flap: false,
+        pitch: 6 * Math.sin(3.5 * Math.PI * t) * (1 - Math.abs(t - 0.5) * 0.6),
+        spin: 0,
+        thread: null,
+      };
+    }),
+  };
+}
+
 /**
  * Plan a trip. `inward` is +1 when the page lies to the right of the perch
  * (bottom-left corner) and -1 when it lies to the left (bottom-right corner).
@@ -315,6 +384,10 @@ export function planTrip(locomotion: Locomotion, from: Point, to: Point, inward:
       return rappel(from, to);
     case 'roll':
       return roll(from, to, inward);
+    case 'walk':
+      return walk(from, to, inward);
+    case 'crawl':
+      return crawl(from, to, inward);
     default:
       return fly(from, to, inward);
   }
@@ -380,6 +453,13 @@ export function samplePace(locomotion: Locomotion, ms: number, amp: number): Pac
         pitch: Math.sin(a) * 14,
       });
     }
+    case 'walk':
+      return out(x, -Math.abs(Math.sin(s * 8)) * 5, { pitch: Math.sin(s * 8) * 3, phase: 'trot' });
+    case 'crawl':
+      return out(x + Math.sin(s * 10) * 2, Math.sin(s * 5) * 1.2, {
+        pitch: Math.sin(s * 5) * 5,
+        phase: 'slither',
+      });
     default:
       return out(x, -Math.abs(Math.sin(s * 7)) * 6);
   }

@@ -4,7 +4,7 @@ import { pitchFor, planFlight, sampleFlight } from '../flight.js';
 import { planTrip } from '../locomotion.js';
 import type { Locomotion } from '../species.js';
 
-const ALL: Locomotion[] = ['fly', 'hover', 'levitate', 'wind', 'glide', 'rappel', 'roll'];
+const ALL: Locomotion[] = ['fly', 'hover', 'levitate', 'wind', 'glide', 'rappel', 'roll', 'walk', 'crawl'];
 const home = { x: 1200, y: 760 };
 const top = { x: 1200, y: 128 };
 const side = { x: 700, y: 600 };
@@ -93,4 +93,21 @@ describe('companion locomotion', () => {
       assert.equal(Math.abs(spin) % 180, 0);
     }
   });
+
+  it('walk hops above the ground line mid-trip', () => {
+    const plan = planTrip('walk', home, side, -1);
+    const mid = plan.sample(side, 0.35);
+    assert.ok(mid.pos.y < lerpY(home, side, 0.35));
+    assert.ok(mid.phase === 'trot' || mid.phase === 'jump' || mid.phase === 'hop');
+  });
+
+  it('crawl undulates with a slither phase', () => {
+    const plan = planTrip('crawl', home, side, -1);
+    assert.equal(plan.sample(side, 0.5).phase, 'slither');
+    assert.equal(plan.sample(side, 0.02).phase, 'coil');
+  });
 });
+
+function lerpY(a: { y: number }, b: { y: number }, t: number) {
+  return a.y + (b.y - a.y) * t;
+}

@@ -9,15 +9,26 @@ import type { CompanionLook } from './types.js';
 
 /**
  * How a species travels between perches. See ./locomotion.ts.
- * - fly:      Bézier arc, flap → glide → flare (parrot, owl, raven)
- * - hover:    pop up, straight dart, hover down (hummingbird)
+ * - fly:      Bézier arc, flap → glide → flare (parrot, owl, raven, peacock, eagle)
+ * - hover:    pop up, straight dart, hover down (hummingbird, butterfly)
  * - levitate: lift straight up, slow drift, settle (guru, lantern)
- * - wind:     whipping S-curve with one tumble (hat)
- * - glide:    thrown up, stall at the peak, nose-dive in (paper plane)
+ * - wind:     whipping S-curve with one tumble (hat, assassin, lawyerHat)
+ * - glide:    thrown up, stall at the peak, nose-dive in (paper plane, dragon)
  * - rappel:   crawl along the high rail, drop / climb on a thread (spider)
  * - roll:     bouncing hops with quarter-turn tumbles (dice)
+ * - walk:     ground trot with hop/jumps (bob, penguin)
+ * - crawl:    ground slither with a side-wave (cobra)
  */
-export type Locomotion = 'fly' | 'hover' | 'levitate' | 'wind' | 'glide' | 'rappel' | 'roll';
+export type Locomotion =
+  | 'fly'
+  | 'hover'
+  | 'levitate'
+  | 'wind'
+  | 'glide'
+  | 'rappel'
+  | 'roll'
+  | 'walk'
+  | 'crawl';
 
 export type SpeciesId =
   | 'parrot'
@@ -29,7 +40,16 @@ export type SpeciesId =
   | 'hummingbird'
   | 'raven'
   | 'spider'
-  | 'dice';
+  | 'dice'
+  | 'peacock'
+  | 'eagle'
+  | 'butterfly'
+  | 'cobra'
+  | 'bob'
+  | 'dragon'
+  | 'assassin'
+  | 'lawyerHat'
+  | 'penguin';
 
 /**
  * Click reactions. The first three are the original bird set; the rest belong
@@ -44,7 +64,11 @@ export type ClickReaction =
   | 'brim'
   | 'bounce'
   | 'reroll'
-  | 'unfold';
+  | 'unfold'
+  /** Dragon trait — same visual as the `breatheFire` one-shot act. */
+  | 'breatheFire'
+  /** Cobra trait — same visual as the `hiss` one-shot act. */
+  | 'hiss';
 
 /** One idle pulse: class added to the companion for `ms`, picked by `weight`. */
 export type IdlePulse = { cls: string; ms: number; weight: number; double?: boolean };
@@ -229,6 +253,157 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
     ],
     reactions: ['reroll'],
   },
+  peacock: {
+    id: 'peacock',
+    label: 'Peacock',
+    locomotion: 'fly',
+    looks: [
+      { id: 'plume', label: 'Plume' },
+      { id: 'sapphire', label: 'Sapphire' },
+    ],
+    idle: [
+      ...blink(0.28),
+      { cls: 'cp-tilt', ms: 1550, weight: 0.22 },
+      { cls: 'cp-wing-fidget', ms: 720, weight: 0.2 },
+      { cls: 'cp-flick', ms: 480, weight: 0.18 },
+      { cls: 'cp-hop', ms: 340, weight: 0.12 },
+    ],
+    reactions: ['flap', 'wave', 'startle'],
+  },
+  eagle: {
+    id: 'eagle',
+    label: 'Eagle',
+    locomotion: 'fly',
+    looks: [
+      { id: 'bald', label: 'Bald' },
+      { id: 'copper', label: 'Copper' },
+    ],
+    idle: [
+      ...blink(0.3),
+      { cls: 'cp-tilt', ms: 1550, weight: 0.28 },
+      { cls: 'cp-wing-fidget', ms: 720, weight: 0.22 },
+      { cls: 'cp-look-around', ms: 1800, weight: 0.12 },
+      { cls: 'cp-hop', ms: 340, weight: 0.08 },
+    ],
+    reactions: ['startle', 'flap'],
+  },
+  butterfly: {
+    id: 'butterfly',
+    label: 'Butterfly',
+    locomotion: 'hover',
+    looks: [
+      { id: 'monarch', label: 'Monarch' },
+      { id: 'azure', label: 'Azure' },
+    ],
+    idle: [
+      ...blink(0.3),
+      { cls: 'cp-wing-fidget', ms: 720, weight: 0.4 },
+      { cls: 'cp-sway', ms: 1800, weight: 0.2 },
+      { cls: 'cp-hop', ms: 340, weight: 0.1 },
+    ],
+    reactions: ['flap', 'startle'],
+  },
+  cobra: {
+    id: 'cobra',
+    label: 'Cobra',
+    locomotion: 'crawl',
+    upright: true,
+    looks: [
+      { id: 'olive', label: 'Olive' },
+      { id: 'sand', label: 'Sand' },
+    ],
+    idle: [
+      ...blink(0.35),
+      { cls: 'cp-sway', ms: 1800, weight: 0.35 },
+      { cls: 'cp-lean', ms: 1500, weight: 0.2 },
+      { cls: 'cp-flick', ms: 480, weight: 0.1 },
+    ],
+    reactions: ['hiss', 'startle', 'bounce'],
+  },
+  bob: {
+    id: 'bob',
+    label: 'Bob',
+    locomotion: 'walk',
+    upright: true,
+    looks: [
+      { id: 'ash', label: 'Ash' },
+      { id: 'field', label: 'Field' },
+    ],
+    idle: [
+      ...blink(0.35),
+      { cls: 'cp-tilt', ms: 1550, weight: 0.25 },
+      { cls: 'cp-lean', ms: 1500, weight: 0.2 },
+      { cls: 'cp-hop', ms: 340, weight: 0.2 },
+    ],
+    reactions: ['wave', 'bounce', 'startle'],
+  },
+  dragon: {
+    id: 'dragon',
+    label: 'Dragon',
+    locomotion: 'glide',
+    looks: [
+      { id: 'soot', label: 'Soot' },
+      { id: 'crimson', label: 'Crimson' },
+    ],
+    idle: [
+      ...blink(0.28),
+      { cls: 'cp-wing-fidget', ms: 720, weight: 0.28 },
+      { cls: 'cp-glow-pulse', ms: 1600, weight: 0.22 },
+      { cls: 'cp-tilt', ms: 1550, weight: 0.14 },
+      { cls: 'cp-hop', ms: 340, weight: 0.08 },
+    ],
+    reactions: ['breatheFire', 'glow', 'flap', 'startle'],
+  },
+  assassin: {
+    id: 'assassin',
+    label: 'Assassin',
+    locomotion: 'wind',
+    upright: true,
+    looks: [
+      { id: 'shroud', label: 'Shroud' },
+      { id: 'veil', label: 'Veil' },
+    ],
+    idle: [
+      ...blink(0.3),
+      { cls: 'cp-lean', ms: 1500, weight: 0.3 },
+      { cls: 'cp-look-around', ms: 1800, weight: 0.25 },
+      { cls: 'cp-hop', ms: 340, weight: 0.15 },
+    ],
+    reactions: ['startle', 'spin'],
+  },
+  lawyerHat: {
+    id: 'lawyerHat',
+    label: 'Lawyer hat',
+    locomotion: 'wind',
+    looks: [
+      { id: 'brief', label: 'Brief' },
+      { id: 'gavel', label: 'Gavel' },
+    ],
+    idle: [
+      ...blink(0.3),
+      { cls: 'cp-brim-twitch', ms: 520, weight: 0.28 },
+      { cls: 'cp-tilt', ms: 1550, weight: 0.25 },
+      { cls: 'cp-lean', ms: 1500, weight: 0.17 },
+    ],
+    reactions: ['brim', 'wave', 'startle'],
+  },
+  penguin: {
+    id: 'penguin',
+    label: 'Penguin',
+    locomotion: 'walk',
+    upright: true,
+    looks: [
+      { id: 'tuxedo', label: 'Tuxedo' },
+      { id: 'iceberg', label: 'Iceberg' },
+    ],
+    idle: [
+      ...blink(0.35),
+      { cls: 'cp-wobble', ms: 700, weight: 0.3 },
+      { cls: 'cp-tilt', ms: 1550, weight: 0.2 },
+      { cls: 'cp-hop', ms: 340, weight: 0.15 },
+    ],
+    reactions: ['bounce', 'wave', 'startle'],
+  },
 };
 
 /** Species in picker order. */
@@ -236,7 +411,16 @@ export const COMPANION_SPECIES_IDS: SpeciesId[] = [
   'parrot',
   'owl',
   'raven',
+  'eagle',
+  'peacock',
   'hummingbird',
+  'butterfly',
+  'penguin',
+  'dragon',
+  'cobra',
+  'bob',
+  'assassin',
+  'lawyerHat',
   'guru',
   'lantern',
   'hat',

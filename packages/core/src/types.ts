@@ -22,7 +22,25 @@ export type SpeciesLook =
   | 'plum'
   | 'mint'
   | 'ivory'
-  | 'onyx';
+  | 'onyx'
+  | 'plume'
+  | 'sapphire'
+  | 'bald'
+  | 'copper'
+  | 'monarch'
+  | 'azure'
+  | 'olive'
+  | 'sand'
+  | 'ash'
+  | 'field'
+  | 'soot'
+  | 'crimson'
+  | 'shroud'
+  | 'veil'
+  | 'brief'
+  | 'gavel'
+  | 'tuxedo'
+  | 'iceberg';
 
 /** A look id picks both the species and its colours. */
 export type CompanionLook = BirdLook | SpeciesLook;
@@ -44,6 +62,24 @@ const SPECIES_LOOKS: ReadonlySet<string> = new Set<SpeciesLook>([
   'mint',
   'ivory',
   'onyx',
+  'plume',
+  'sapphire',
+  'bald',
+  'copper',
+  'monarch',
+  'azure',
+  'olive',
+  'sand',
+  'ash',
+  'field',
+  'soot',
+  'crimson',
+  'shroud',
+  'veil',
+  'brief',
+  'gavel',
+  'tuxedo',
+  'iceberg',
 ]);
 
 export type OwlLook = 'lapis' | 'lamp' | 'night';

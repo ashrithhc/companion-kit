@@ -20,6 +20,15 @@ import {
   type PerchRegistry,
 } from './perches.js';
 import {
+  buildPortalRegistry,
+  getPortal,
+  PORTAL_ENTER_MS,
+  PORTAL_EXIT_MS,
+  type CompanionPortalDef,
+  type PortalId,
+  type PortalRegistry,
+} from './portals.js';
+import {
   type ClickReaction,
   COMPANION_SPECIES,
   type CompanionSpecies,
@@ -57,6 +66,9 @@ type Options = {
   motion: CompanionMotion;
   /** Override / extend kit perch definitions (ids must match `elements.perches`). */
   perchDefs?: CompanionPerchDef[];
+  /** Named portal anchors for `portalTo` (optional). */
+  portalDefs?: CompanionPortalDef[];
+  portalElements?: Record<PortalId, HTMLElement | null | undefined>;
   /** Avatar species: picks locomotion, idle and click catalogues. Default `parrot`. */
   species?: SpeciesId;
   /** Called after the bird lands or is re-placed, so a menu can follow it. */
@@ -78,6 +90,9 @@ const REACT_MS: Record<ClickReaction, number> = {
   bounce: 640,
   reroll: 620,
   unfold: 700,
+  // Trait acts share durations with ONE_SHOT_ACT_MS.
+  breatheFire: ONE_SHOT_ACT_MS.breatheFire,
+  hiss: ONE_SHOT_ACT_MS.hiss,
 };
 
 const REACT_CLASS: Record<ClickReaction, string> = {
@@ -90,6 +105,9 @@ const REACT_CLASS: Record<ClickReaction, string> = {
   bounce: 'cp-bounce',
   reroll: 'cp-reroll',
   unfold: 'cp-unfold',
+  // Same classes as play('breatheFire' | 'hiss') so cue sheet and react share CSS.
+  breatheFire: 'cp-act-breatheFire',
+  hiss: 'cp-act-hiss',
 };
 
 const REACT_CLASSES = Object.values(REACT_CLASS);
@@ -130,6 +148,7 @@ export class CompanionEngine {
   private bird: HTMLElement;
   private rig: SVGGElement;
   private registry: PerchRegistry;
+  private portals: PortalRegistry;
   private corner: CompanionCorner;
   private motion: CompanionMotion;
   private species: CompanionSpecies;
@@ -162,6 +181,7 @@ export class CompanionEngine {
       opts.perchDefs?.length ? opts.perchDefs : createDefaultPerchDefs(),
       normalized.elements,
     );
+    this.portals = buildPortalRegistry(opts.portalDefs ?? [], opts.portalElements ?? {});
     this.at = this.registry.homeId;
     this.corner = opts.corner;
     this.motion = opts.motion;
@@ -234,6 +254,15 @@ export class CompanionEngine {
     this.registry = next;
     if (!next.byId[this.at]) this.land(next.homeId);
     else this.snap();
+  }
+
+  /** Replace the portal registry (host-registered travel anchors). */
+  setPortals(defs: CompanionPortalDef[], elements: Record<PortalId, HTMLElement | null | undefined>) {
+    this.portals = buildPortalRegistry(defs, elements);
+  }
+
+  portalIds(): PortalId[] {
+    return [...this.portals.ids];
   }
 
   /** Menu open: stop wandering; a bird in the air lands where it was going. */
@@ -338,6 +367,50 @@ export class CompanionEngine {
       element: target,
     };
     await this.travel(VISIT_PERCH_ID);
+    if (this.at === VISIT_PERCH_ID && !this.flying && opts.then) this.play(opts.then);
+  }
+
+  /**
+   * Open a registered portal and travel to its element: enter swirl → travel
+   * (or snap when still / reduced-motion) → exit swirl. Then optional `then`
+   * act and home after `dwellMs` like `goTo`.
+   */
+  async portalTo(id: PortalId, opts: { then?: CompanionAct; dwellMs?: number } = {}): Promise<void> {
+    if (this.destroyed) return;
+    const portal = getPortal(this.portals, id);
+    if (!portal) return;
+    const reduced =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const snap = this.motion === 'still' || reduced;
+
+    this.stopLoop(true);
+    this.clearLifeClasses();
+    if (!snap) {
+      this.bird.classList.add('cp-portal-enter');
+      await this.wait(PORTAL_ENTER_MS);
+      this.bird.classList.remove('cp-portal-enter');
+      if (this.destroyed) return;
+    }
+
+    this.visitDwell = opts.dwellMs ?? 5000;
+    this.registry.byId[VISIT_PERCH_ID] = {
+      id: VISIT_PERCH_ID,
+      home: false,
+      ephemeral: false,
+      restMs: { min: this.visitDwell, max: this.visitDwell },
+      element: portal.element,
+    };
+
+    if (snap) {
+      this.land(VISIT_PERCH_ID);
+    } else {
+      await this.travel(VISIT_PERCH_ID);
+      if (this.destroyed) return;
+      this.bird.classList.add('cp-portal-exit');
+      await this.wait(PORTAL_EXIT_MS);
+      this.bird.classList.remove('cp-portal-exit');
+    }
+
     if (this.at === VISIT_PERCH_ID && !this.flying && opts.then) this.play(opts.then);
   }
 

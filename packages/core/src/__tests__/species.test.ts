@@ -40,6 +40,20 @@ describe('companion species', () => {
     assert.equal(speciesForLook('plum').locomotion, 'rappel');
     assert.equal(speciesForLook('ivory').locomotion, 'roll');
     assert.equal(defaultLookFor('lantern'), 'ember');
+    assert.equal(speciesForLook('plume').id, 'peacock');
+    assert.equal(speciesForLook('bald').locomotion, 'fly');
+    assert.equal(speciesForLook('monarch').locomotion, 'hover');
+    assert.equal(speciesForLook('olive').locomotion, 'crawl');
+    assert.equal(speciesForLook('ash').locomotion, 'walk');
+    assert.equal(speciesForLook('soot').locomotion, 'glide');
+    assert.equal(speciesForLook('shroud').locomotion, 'wind');
+    assert.equal(speciesForLook('brief').id, 'lawyerHat');
+    assert.equal(speciesForLook('tuxedo').locomotion, 'walk');
+  });
+
+  it('puts trait acts in the dragon and cobra react catalogs', () => {
+    assert.ok(COMPANION_SPECIES.dragon.reactions.includes('breatheFire'));
+    assert.ok(COMPANION_SPECIES.cobra.reactions.includes('hiss'));
   });
 
   it('normalizes every known look and rejects unknown ones', () => {
