@@ -156,6 +156,24 @@ By default the host paints the classic **home** (bottom corner) and **top** rail
 
 In `lively` mode the bird rests longest on the home perch and visits the others. Perched idle includes look-around, wing fidget, and hops; a click/tap plays a short startle / wave / flap reaction (skipped when motion is `still` / reduced-motion).
 
+### Multi-avatar cast
+
+Mount several `CompanionHost`s on one page. Each needs its own `prefsStore` key and (unless you intentionally share one) no wrapping `CompanionProvider`, so controllers stay separate. For section helpers that should not sit on the corner rails:
+
+```tsx
+<CompanionHost
+  look="emerald"
+  prefsStore={hummingPrefs}
+  defaultPerches={false}
+  className="cp-cast-sm"
+  perches={[
+    { id: 'home', target: '#hero-cta-rail', home: true },
+    { id: 'process', target: '#process-rail' },
+  ]}
+  kitItems={[]}
+/>
+```
+
 ## Portals (travel actions)
 
 Portals are **not** ambient perches — the host registers named anchors, then directs travel:

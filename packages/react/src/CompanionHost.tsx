@@ -113,10 +113,19 @@ export type CompanionHostProps = {
    */
   perches?: CompanionHostPerch[];
   /**
+   * When false, only `perches` you pass are registered — no kit `home`/`top`
+   * corner rails. Use this for secondary hosts in a multi-avatar cast so they
+   * don't stack on the same fixed corners. You must supply a home with `target`.
+   * Default true.
+   */
+  defaultPerches?: boolean;
+  /**
    * Named portal anchors for travel actions (`controller.portalTo(id)`).
    * Distinct from perches — not used for ambient wandering. See docs/portals.md.
    */
   portals?: CompanionHostPortal[];
+  /** Extra class on the companion button (layering / size for multi-host casts). */
+  className?: string;
   /** Navigate when a menu item has href and no onSelect. */
   onNavigate?: (href: string) => void;
   /**
@@ -267,7 +276,9 @@ export function CompanionHost({
   look: lookProp,
   prefsStore = defaultCompanionPrefsStore,
   perches: perchesProp,
+  defaultPerches = true,
   portals: portalsProp,
+  className,
   onNavigate,
   renderLink = defaultRenderLink,
   menuLabel,
@@ -336,8 +347,8 @@ export function CompanionHost({
       restMs,
       ephemeral,
     }));
-    return mergePerchDefs(extras, createDefaultPerchDefs());
-  }, [perchesProp]);
+    return mergePerchDefs(extras, defaultPerches ? createDefaultPerchDefs() : []);
+  }, [perchesProp, defaultPerches]);
 
   const portalDefs = useMemo(
     (): CompanionPortalDef[] =>
@@ -345,9 +356,11 @@ export function CompanionHost({
     [portalsProp],
   );
 
-  /** Kit still paints home/top unless the host supplies a target for that id. */
-  const kitRendersHome = !perchesProp?.some((p) => p.id === DEFAULT_HOME_PERCH_ID && p.target != null);
-  const kitRendersTop = !perchesProp?.some((p) => p.id === DEFAULT_TOP_PERCH_ID && p.target != null);
+  /** Kit paints home/top only when defaults are on and the host did not supply a target. */
+  const kitRendersHome =
+    defaultPerches && !perchesProp?.some((p) => p.id === DEFAULT_HOME_PERCH_ID && p.target != null);
+  const kitRendersTop =
+    defaultPerches && !perchesProp?.some((p) => p.id === DEFAULT_TOP_PERCH_ID && p.target != null);
 
   const recentKey = `${prefsStore.key}.recent`;
   const quietKey = `${prefsStore.key}.quietUntil`;
@@ -785,7 +798,7 @@ export function CompanionHost({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={aria}
-        className="cp-companion"
+        className={className ? `cp-companion ${className}` : 'cp-companion'}
         data-companion-dock=""
         onClick={() => {
           const { menu: opensMenu, act } = resolveCue(actsRef.current.click);

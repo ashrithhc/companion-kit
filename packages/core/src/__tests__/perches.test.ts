@@ -60,6 +60,22 @@ describe('perch registry', () => {
     assert.deepEqual(home.restMs, { min: 1_000, max: 2_000 });
   });
 
+  it('accepts an empty defaults list for multi-host casts', () => {
+    const merged = mergePerchDefs(
+      [
+        { id: 'home', home: true, restMs: { min: 1_000, max: 2_000 } },
+        { id: 'card' },
+      ],
+      [],
+    );
+    assert.deepEqual(
+      merged.map((d) => d.id),
+      ['home', 'card'],
+    );
+    assert.equal(merged.find((d) => d.id === 'home')!.home, true);
+    assert.equal(merged.some((d) => d.id === 'top'), false);
+  });
+
   it('builds a registry and picks visits from home / home from visits', () => {
     const defs = mergePerchDefs([{ id: 'dock' }]);
     const registry = buildPerchRegistry(defs, {
