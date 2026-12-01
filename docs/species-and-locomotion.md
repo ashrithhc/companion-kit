@@ -38,6 +38,21 @@ needed a different way to travel, not just new art.
 Guru, lantern, spider, dice, cobra, bob, assassin and penguin are **upright**:
 front-facing art that never mirrors to face the direction of travel.
 
+## Size
+
+Species can draw bigger than the default 64×77 px companion. `size` on the
+species (`speciesSize(id)`) is set by `CompanionHost` as `--cp-size` on the
+companion button, and the box, halo and art scale with it. The engine anchors the
+feet from the rendered box, so a bigger avatar still lands on its perch. Only the
+dragon sets one today (**1.6×**, about 102×123 px).
+
+## Poses
+
+The peacock, eagle, butterfly and dragon have a perched and a flying pose like the
+parrot and owl (`cp-perched` / `cp-flying`, picked by `data-pose`). The butterfly
+rests side-on with its wings closed and opens to a front view in flight. The
+other newer rigs (penguin, cobra, bob, assassin, lawyer hat) use one pose.
+
 Dragon `breatheFire` and cobra `hiss` are both **one-shot acts** (cue sheet /
 `play`) and **react catalog** entries (random `react()` / click). Same CSS class
 either way (`cp-act-breatheFire` / `cp-act-hiss`).
@@ -91,18 +106,25 @@ the spider hangs from; the engine turns it into `--cp-thread` (viewBox units).
 
 ## Art & CSS hooks
 
-New rigs live in `packages/react/src/rigs/`, one file per species, drawn in a
-small sketch frame and placed so their contact point lands on the kit feet
-(52, 88). They animate through fill-box hooks, not the parrot's view-box pivots:
+New rigs live in `packages/react/src/rigs/`, one file per species. The older
+ones are drawn in a small sketch frame (`SketchFrame`) placed so their contact
+point lands on the kit feet (52, 88); the peacock, eagle, butterfly, penguin,
+cobra, bob, dragon, assassin and lawyer hat are drawn straight in the kit's
+100×120 frame. They animate through fill-box hooks, not the parrot's view-box pivots:
 
 `cp-x-art` (whole body), `cp-x-breathe`, `cp-x-float` (levitating bob),
 `cp-x-shadow` (ground shadow, hidden in flight), `cp-x-eyes` (blink),
 `cp-x-head`, `cp-x-glow`, `cp-x-halo`, `cp-x-brim`, `cp-x-wing`, `cp-x-tail`,
-`cp-x-legs`, `cp-x-tassel`, `cp-x-hood`, `cp-x-tongue`, plus `cp-thread` (spider)
+`cp-x-legs`, `cp-x-tassel`, `cp-x-hood`, `cp-x-tongue`, `cp-x-hood-wide`
+(cobra's flared hood, shown while hissing), `cp-x-fire` (dragon's own snout
+fire; the shared `cp-fx-fire` plume is hidden for the dragon), `cp-x-arm` (bob's
+waving arm, also used by `cheer` and `point`), `cp-x-wing-l` / `cp-x-wing-r`
+(butterfly wings hinged on the body), plus `cp-thread` (spider)
 and `cp-face-1…6` (dice).
 
 New tokens on top of the shared ones: `--cp-skin`, `--cp-hair`, `--cp-trim`,
-`--cp-glow`, `--cp-eye`, `--cp-pupil`, `--cp-face`, `--cp-pip`, `--cp-silk`.
+`--cp-glow`, `--cp-eye`, `--cp-pupil`, `--cp-face`, `--cp-pip`, `--cp-silk`,
+`--cp-tongue`. Stroke paints `cp-s-belly` and `cp-s-tongue` join the `cp-s-*` set.
 
 ## Portals
 
