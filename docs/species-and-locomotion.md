@@ -47,15 +47,15 @@ Each newer avatar has its own traits. Species carry them as data:
 
 | Avatar | Traits |
 |---|---|
-| Dragon | **breatheFire** / roar / glow / flap |
-| Peacock | fan / flap / startle |
-| Eagle | screech / startle / flap |
+| Dragon | **heavy** flight (slow, deep wingbeats), `breatheFire` from the snout, `roar`, nostril smoke puffs (idle `cp-smoke`), chest embers while `pace` / `work` |
+| Peacock | `fan` display (signature), **strut** on trips up to 320 px |
+| Eagle | **soar** on trips of 360 px or more: a high gliding arc, then a swoop (wings tuck in the `dive` phase); `screech` |
 | Butterfly | **flutter** path (zig-zag wander), bask (idle `cp-bask`: wings open and close) |
-| Penguin | happyFlap / bounce / wave |
-| Cobra | **hiss** / strike / startle |
-| Bob | wave / thumbsUp / bounce |
+| Penguin | belly **slide** on flat trips (120 px or more, rise 60 px or less), waddle while trotting, `happyFlap` |
+| Cobra | `hiss`, `strike`, charmer sway while listening |
+| Bob | `thumbsUp`, `shrug`, `work` (types on a laptop), coffee sip (idle `cp-sip`), wave |
 | Assassin | **vanish**: smoke, gone while crossing, smoke at the perch; scarf streams (idle `cp-scarf`, pacing) |
-| Lawyer hat | gavel / objection / brim |
+| Lawyer hat | `gavel`, `objection`, adjusts spectacles (idle `cp-specs`) |
 
 `locomotionFor(species, from, to)` picks the trip's locomotion from the rules.
 During a trip the companion carries `data-trip` (the locomotion in use). Ground
@@ -87,9 +87,11 @@ feet from the rendered box, so a bigger avatar still lands on its perch. Only th
 dragon sets one today (**1.6×**, about 102×123 px). `CompanionHost` also takes
 a `size` prop that multiplies every species' size (e.g. `size={0.8}`).
 
-The engine keeps the whole companion box at least 4 px inside the left, right
-and top edges of the viewport, so a big avatar on a corner perch is never
-clipped.
+When the companion is settled on an on-screen perch, the engine nudges its box
+at least 4 px inside the left, right and top edges of the viewport, so a big
+avatar on a corner perch is never clipped. Trips, pacing and perches scrolled
+off screen are left alone, and `anchor().feet` stays the perch point. After a
+host `size` change, `CompanionHost` calls `engine.refresh()` to re-anchor.
 
 ## Poses
 

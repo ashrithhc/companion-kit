@@ -630,12 +630,13 @@ export function locomotionFor(
 
 /**
  * Split species into picker groups, in SPECIES_GROUPS order, keeping the given
- * order inside each group. Empty groups are left out.
+ * order inside each group. Duplicates and empty groups are left out.
  */
 export function groupSpecies(
   ids: readonly SpeciesId[],
 ): { id: SpeciesGroup; label: string; ids: SpeciesId[] }[] {
-  return SPECIES_GROUPS.map((g) => ({ ...g, ids: ids.filter((id) => getSpecies(id).group === g.id) })).filter(
+  const unique = [...new Set(ids)];
+  return SPECIES_GROUPS.map((g) => ({ ...g, ids: unique.filter((id) => getSpecies(id).group === g.id) })).filter(
     (g) => g.ids.length > 0,
   );
 }

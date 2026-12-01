@@ -13,6 +13,7 @@ import {
   signatureFor,
   SPECIES_GROUPS,
   getSpecies,
+  groupSpecies,
 } from '../species.js';
 import { isCompanionAct, mergeCompanionActs, ONE_SHOT_ACTS } from '../acts.js';
 import { normalizeLook } from '../types.js';
@@ -141,5 +142,17 @@ describe('companion species', () => {
     assert.equal(locomotionFor(getSpecies('assassin'), at, { x: 0, y: 0 }), 'vanish');
     assert.equal(locomotionFor(getSpecies('butterfly'), at, { x: 0, y: 0 }), 'flutter');
     assert.equal(locomotionFor(getSpecies('dragon'), at, { x: 0, y: 0 }), 'heavy');
+  });
+
+  it('groups species in group order, dropping duplicates and empty groups', () => {
+    const groups = groupSpecies(['dice', 'parrot', 'bob', 'parrot', 'owl']);
+    assert.deepEqual(
+      groups.map((g) => [g.id, g.ids]),
+      [
+        ['birds', ['parrot', 'owl']],
+        ['characters', ['bob']],
+        ['objects', ['dice']],
+      ],
+    );
   });
 });

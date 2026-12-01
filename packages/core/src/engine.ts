@@ -253,6 +253,11 @@ export class CompanionEngine {
     this.land(this.at);
   }
 
+  /** Re-anchor the feet after the companion's box changes size (e.g. the host `size` prop). */
+  refresh(): void {
+    this.snap();
+  }
+
   currentSpecies(): SpeciesId {
     return this.species.id;
   }
@@ -306,9 +311,14 @@ export class CompanionEngine {
     const options = this.species.reactions;
     const pick: ClickReaction = kind ?? options[Math.floor(Math.random() * options.length)] ?? 'startle';
     if (!(pick in REACT_CLASS)) {
-      // An act in the react catalog (fan, gavel, strike, …): play it as that act.
-      if (hadLoop) this.scheduleAmbient();
+      // An act in the react catalog (fan, gavel, strike, …): play it as that act,
+      // and only resume wandering once it has finished.
       this.play(pick as OneShotAct);
+      if (hadLoop) {
+        this.later(() => {
+          if (!this.paused && !this.flying && !this.loopAct) this.scheduleAmbient();
+        }, ONE_SHOT_ACT_MS[pick as OneShotAct]);
+      }
       return;
     }
     this.clearLifeClasses();
@@ -472,7 +482,11 @@ export class CompanionEngine {
     this.at = name;
     setPerchShown(this.registry, name);
     this.clearLifeClasses();
-    bird.classList.remove('cp-land');
+    bird.classList.remove('cp-land', 'cp-flapping', 'cp-gliding', 'cp-flaring');
+    // A superseded trip leaves its phase / pose behind; clear them for the crouch.
+    delete bird.dataset.phase;
+    delete bird.dataset.trip;
+    delete bird.dataset.traitPose;
     bird.classList.add('cp-crouch');
     await this.wait(CROUCH_MS);
     if (token !== this.token) return;
@@ -630,17 +644,27 @@ export class CompanionEngine {
     return { x: r.left + r.width / 2, y: r.top + 1 };
   }
 
-  private place(x: number, y: number) {
+  /**
+   * Move the box so its feet land on (x, y). `rest`: settled on a perch, so a box
+   * that would overflow the left/right/top edge (big avatars at a corner) is
+   * nudged inside. Trips and pacing are never clamped, nor is a perch that has
+   * scrolled off screen. `pos` stays the logical feet point either way.
+   */
+  private place(x: number, y: number, rest = false) {
     const { bird } = this;
     const w = bird.offsetWidth;
     const h = bird.offsetHeight;
     const ax = (COMPANION_FEET.x / COMPANION_VIEWBOX.w) * w;
     const ay = (COMPANION_FEET.y / COMPANION_VIEWBOX.h) * h;
     this.pos = { x, y };
-    // Keep the whole box on screen (matters for big avatars like the dragon at a corner perch).
-    const vw = typeof window === 'undefined' ? Infinity : window.innerWidth;
-    const left = clamp(x - ax, EDGE_PX, Math.max(EDGE_PX, vw - w - EDGE_PX));
-    const top = Math.max(EDGE_PX, y - ay);
+    let left = x - ax;
+    let top = y - ay;
+    const onScreen = typeof window !== 'undefined' && y >= 0 && y <= window.innerHeight;
+    if (rest && onScreen) {
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      left = clamp(left, EDGE_PX, Math.max(EDGE_PX, vw - w - EDGE_PX));
+      top = Math.max(EDGE_PX, top);
+    }
     bird.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
   }
 
@@ -654,7 +678,7 @@ export class CompanionEngine {
   private snap = () => {
     if (this.flying || this.destroyed || this.loopAct === 'pace') return;
     const p = this.perchPoint(this.at);
-    this.place(p.x, p.y);
+    this.place(p.x, p.y, true);
     this.onSettle?.(this.anchor());
   };
 

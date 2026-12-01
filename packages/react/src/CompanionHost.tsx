@@ -30,6 +30,7 @@ import {
   type PortalId,
   resolveCue,
   type SpeciesId,
+  signatureFor,
   speciesForLook,
 } from '@ashrithhc/companion-core';
 import { type CSSProperties, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -477,9 +478,14 @@ export function CompanionHost({
     engineRef.current?.setCorner(corner);
   }, [corner]);
 
-  useEffect(() => {
+  // Layout effects: re-anchor before paint, so a resized box never shows off its perch.
+  useLayoutEffect(() => {
     engineRef.current?.setSpecies(species);
   }, [species]);
+
+  useLayoutEffect(() => {
+    engineRef.current?.refresh();
+  }, [drawSize]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -693,7 +699,9 @@ export function CompanionHost({
     remember(item);
     const cue = (item.act ?? actsRef.current.select) as ActCue;
     const { act } = resolveCue(cue);
-    busyDelayRef.current = act && act !== 'react' && !isLoopAct(act) ? ONE_SHOT_ACT_MS[act] : 0;
+    // `signature` plays the species' own act, which has its own length.
+    const played = act === 'signature' ? signatureFor(species) : act;
+    busyDelayRef.current = played && played !== 'react' && !isLoopAct(played) ? ONE_SHOT_ACT_MS[played] : 0;
     perform(cue);
     if (item.onSelect) {
       item.onSelect();
