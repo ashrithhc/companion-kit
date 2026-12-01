@@ -32,7 +32,7 @@ import {
   type SpeciesId,
   speciesForLook,
 } from '@ashrithhc/companion-core';
-import { type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type ActionProvider,
@@ -384,7 +384,10 @@ export function CompanionHost({
   const motion: CompanionMotion = reducedMotion || quiet ? 'still' : (prefs?.motion ?? 'lively');
   const corner = prefs?.corner ?? 'br';
   const look: CompanionLook = lookProp ?? prefs?.look ?? COMPANION_LOOK_DEFAULT;
-  const species = speciesForLook(look).id;
+  const speciesInfo = speciesForLook(look);
+  const species = speciesInfo.id;
+  /** Bigger species (dragon) grow the companion box; the engine anchors feet from it. */
+  const sizeStyle = speciesInfo.size && speciesInfo.size !== 1 ? ({ '--cp-size': speciesInfo.size } as CSSProperties) : undefined;
   const speciesRef = useRef(species);
   speciesRef.current = species;
   const motionRef = useRef(motion);
@@ -799,6 +802,7 @@ export function CompanionHost({
         aria-controls={open ? menuId : undefined}
         aria-label={aria}
         className={className ? `cp-companion ${className}` : 'cp-companion'}
+        style={sizeStyle}
         data-companion-dock=""
         onClick={() => {
           const { menu: opensMenu, act } = resolveCue(actsRef.current.click);
