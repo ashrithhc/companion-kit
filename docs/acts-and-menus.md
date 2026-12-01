@@ -18,7 +18,9 @@ Two additions that let the host app shape what the companion does and offers.
 | `bow` | one-shot | Slow bow |
 | `think` | one-shot | Tilt with thinking dots |
 | `point` | one-shot | Lean forward (used after `goTo`) |
-| `pace` | loop | Walks back and forth along its perch in its own way: birds hop, the hummingbird hovers, guru and lantern float, dice roll, the spider scuttles, the hat skids, the plane circles |
+| `breatheFire` | one-shot | Dragon trait: head lean + fire plume (also in the dragon react catalog) |
+| `hiss` | one-shot | Cobra trait: hood flare + tongue flick (also in the cobra react catalog) |
+| `pace` | loop | Walks back and forth along its perch in its own way: birds hop, the hummingbird hovers, guru and lantern float, dice roll, the spider scuttles, the hat skids, the plane circles, bob/penguin trot, cobra slithers |
 | `sleep` | loop | Eyes shut, slow breathing, Zs |
 | `listen` | loop | Leans in with a pulsing ring |
 
@@ -57,6 +59,8 @@ const companion = useCompanion();
 companion.play('dance');
 await companion.whileBusy(save(), { success: 'cheer', error: 'shake' });
 companion.goTo('#compose', { then: 'point', dwellMs: 4000 });
+companion.portalTo('dock', { then: 'cheer' });
+companion.play('breatheFire'); // or 'hiss' for cobra
 companion.goHome();
 companion.emit('success');
 ```
@@ -66,12 +70,27 @@ companion.emit('success');
   until it closes (and until any select act has finished).
 - `goTo` turns the element into a temporary perch (top edge, centred), plays
   `then` on arrival and returns home after `dwellMs` in every motion mode.
+- `portalTo` opens a host-registered portal (enter → travel → exit; reduced
+  motion snaps). See [portals.md](portals.md).
 - Without a provider, `useCompanion()` returns a detached controller, so calls
   are always safe. `createCompanionController()` (core) works outside React;
   pass it to both the provider and any non-React code.
 
 Engine API for non-React hosts: `play(act)`, `stopAct()`, `currentAct()`,
-`goTo(el, { then, dwellMs })`, `goHome()`.
+`goTo(el, { then, dwellMs })`, `portalTo(id, opts)`, `goHome()`.
+
+Cue sheet example for a dragon host:
+
+```tsx
+<CompanionHost
+  look="soot"
+  acts={{ click: 'menu+breatheFire', success: 'breatheFire' }}
+  …
+/>
+```
+
+Or keep `click: 'menu+react'` so `react()` randomly picks from the species
+catalog (dragon includes `breatheFire`; cobra includes `hiss`).
 
 ## Menus
 

@@ -1,7 +1,7 @@
 # Species & locomotion
 
-The kit started with two birds that fly. It now has ten avatars ("species") and
-seven ways to move between perches. Hosts pick a look; the look decides the
+The kit started with two birds that fly. It now has nineteen avatars ("species")
+and nine ways to move between perches. Hosts pick a look; the look decides the
 species, and the species decides how it moves, idles and reacts to a click.
 
 ## Why
@@ -13,12 +13,21 @@ needed a different way to travel, not just new art.
 
 ## Avatars
 
-| Species | Looks | Locomotion | Idle | Click |
+| Species | Looks | Locomotion | Idle | Click / trait |
 |---|---|---|---|---|
 | Parrot | Leaf, Midnight | fly | blink, tilt, look-around, wing fidget, flick, ruffle, hop | startle / wave / flap |
 | Owlet | Night, Lapis, Lamp | fly | same as parrot | startle / wave / flap |
 | Raven | Ink, Frost | fly | blink, head tilt, wing fidget, tail flick, hop | startle / flap |
+| Eagle | Bald, Copper | fly | blink, tilt, wing fidget, look-around, hop | startle / flap |
+| Peacock | Plume, Sapphire | fly | blink, tilt, wing fidget, flick, hop | flap / wave / startle |
 | Hummingbird | Emerald, Amethyst | hover | blink, tail flick, wing fidget, hop | startle / flap |
+| Butterfly | Monarch, Azure | hover | blink, wing fidget, sway, hop | flap / startle |
+| Penguin | Tuxedo, Iceberg | walk | blink, wobble, tilt, hop | bounce / wave / startle |
+| Dragon | Soot, Crimson | glide | blink, wing fidget, glow pulse, tilt, hop | **breatheFire** / glow / flap / startle |
+| Cobra | Olive, Sand | crawl | blink, sway, lean, flick | **hiss** / startle / bounce |
+| Bob | Ash, Field | walk | blink, tilt, lean, hop | wave / bounce / startle |
+| Assassin | Shroud, Veil | wind | blink, lean, look-around, hop | startle / spin |
+| Lawyer hat | Brief, Gavel | wind | blink, brim twitch, tilt, lean | brim / wave / startle |
 | Guru | Saffron, Dusk | levitate | blink, halo pulse, sway, hop | spin / glow |
 | Lantern | Ember, Jade | levitate | blink, glow pulse, sway (tassel always sways) | glow / bounce |
 | Wind hat | Tweed, Moss | wind | blink, brim twitch, lean, hop | brim flutter / startle |
@@ -26,8 +35,12 @@ needed a different way to travel, not just new art.
 | Spider | Plum, Mint | rappel | blink, leg tap, hop | bounce / startle |
 | Dice | Ivory, Onyx | roll | wobble, hop | re-roll (new face) |
 
-Guru, lantern, spider and dice are **upright**: front-facing art that never
-mirrors to face the direction of travel.
+Guru, lantern, spider, dice, cobra, bob, assassin and penguin are **upright**:
+front-facing art that never mirrors to face the direction of travel.
+
+Dragon `breatheFire` and cobra `hiss` are both **one-shot acts** (cue sheet /
+`play`) and **react catalog** entries (random `react()` / click). Same CSS class
+either way (`cp-act-breatheFire` / `cp-act-hiss`).
 
 ## Locomotion (core `planTrip`)
 
@@ -43,6 +56,8 @@ with the live landing point, like the original flight.
 | `glide` | Thrown up, stalls with a wobble near the peak, nose-dives in | `throw`, `stall`, `dive`, `flare` |
 | `rappel` | Down: crawl along the high rail, then drop on a thread with a little bungee. Up: climb the thread, then crawl | `crawl`, `drop`, `climb` |
 | `roll` | 2–4 bouncing hops; each hop is a half-turn tumble, so it lands square | `hop` |
+| `walk` | Ground trot with alternating low steps and taller jumps (bob, penguin) | `trot`, `jump`, `hop` |
+| `crawl` | Ground slither with a lateral sine wave (cobra) | `slither`, `coil` |
 
 Near-vertical trips (the usual home ↔ top pair) bulge into the page, as flight
 always did.
@@ -83,12 +98,13 @@ small sketch frame and placed so their contact point lands on the kit feet
 `cp-x-art` (whole body), `cp-x-breathe`, `cp-x-float` (levitating bob),
 `cp-x-shadow` (ground shadow, hidden in flight), `cp-x-eyes` (blink),
 `cp-x-head`, `cp-x-glow`, `cp-x-halo`, `cp-x-brim`, `cp-x-wing`, `cp-x-tail`,
-`cp-x-legs`, `cp-x-tassel`, plus `cp-thread` (spider) and `cp-face-1…6` (dice).
+`cp-x-legs`, `cp-x-tassel`, `cp-x-hood`, `cp-x-tongue`, plus `cp-thread` (spider)
+and `cp-face-1…6` (dice).
 
 New tokens on top of the shared ones: `--cp-skin`, `--cp-hair`, `--cp-trim`,
 `--cp-glow`, `--cp-eye`, `--cp-pupil`, `--cp-face`, `--cp-pip`, `--cp-silk`.
 
-## Not in this change
+## Portals
 
-Cat (walk), orb, teapot, balloon and the other candidates from the bestiary were
-not picked; a `walk` mode would slot into `planTrip` the same way.
+See [portals.md](portals.md) — client-registered travel anchors, separate from
+perches.

@@ -87,7 +87,16 @@ A look picks the avatar ("species") and its colours; the species decides how it 
 | Parrot | **Leaf**, **Midnight** | flying |
 | Owlet | **Night** (Bhavishya default), **Lapis**, **Lamp** | flying |
 | Raven | **Ink**, **Frost** | flying, heavier wingbeats |
+| Eagle | **Bald**, **Copper** | flying |
+| Peacock | **Plume**, **Sapphire** | flying |
 | Hummingbird | **Emerald**, **Amethyst** | hover and dart |
+| Butterfly | **Monarch**, **Azure** | hover and dart |
+| Penguin | **Tuxedo**, **Iceberg** | walk / jump |
+| Dragon | **Soot**, **Crimson** | glide (+ `breatheFire` act) |
+| Cobra | **Olive**, **Sand** | crawl / slither (+ `hiss` act) |
+| Bob | **Ash**, **Field** | walk / jump |
+| Assassin | **Shroud**, **Veil** | wind / tumble |
+| Lawyer hat | **Brief**, **Gavel** | wind / tip |
 | Guru | **Saffron**, **Dusk** | levitating |
 | Lantern | **Ember**, **Jade** | levitating, glowing |
 | Wind hat | **Tweed**, **Moss** | whipping through the wind with a tumble |
@@ -95,7 +104,7 @@ A look picks the avatar ("species") and its colours; the species decides how it 
 | Spider | **Plum**, **Mint** | crawls the top rail, drops on a thread |
 | Dice | **Ivory**, **Onyx** | tumbling hops, lands on a new face |
 
-Offer the avatar picker in settings with `<CompanionSettingsSection species={COMPANION_SPECIES_IDS} />` (or a subset). Without `species` it shows the original flat look list. Details: [docs/species-and-locomotion.md](docs/species-and-locomotion.md).
+Offer the avatar picker in settings with `<CompanionSettingsSection species={COMPANION_SPECIES_IDS} />` (or a subset). Without `species` it shows the original flat look list. Details: [docs/species-and-locomotion.md](docs/species-and-locomotion.md). Portals: [docs/portals.md](docs/portals.md).
 
 Looks are `[data-companion-look]` CSS tokens; owl looks switch to the owl SVG rig. Pass `defaults: { look: 'night' }` / `OWL_LOOKS` in settings for owl hosts.
 
@@ -146,6 +155,24 @@ By default the host paints the classic **home** (bottom corner) and **top** rail
 ```
 
 In `lively` mode the bird rests longest on the home perch and visits the others. Perched idle includes look-around, wing fidget, and hops; a click/tap plays a short startle / wave / flap reaction (skipped when motion is `still` / reduced-motion).
+
+## Portals (travel actions)
+
+Portals are **not** ambient perches — the host registers named anchors, then directs travel:
+
+```tsx
+<CompanionHost
+  portals={[
+    { id: 'dock', target: dockRef, pair: 'hero' },
+    { id: 'hero', target: '#hero-rail' },
+  ]}
+/>
+
+const companion = useCompanion();
+companion.portalTo('dock', { then: 'point' });
+```
+
+Reduced motion snaps. Details: [docs/portals.md](docs/portals.md).
 
 ## Dialogue skill (optional, off by default)
 
