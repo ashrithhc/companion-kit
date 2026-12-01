@@ -17,10 +17,33 @@ export type OneShotAct =
   /** Dragon: plume of fire (also in the dragon react catalog). */
   | 'breatheFire'
   /** Cobra: hood flare + tongue flick (also in the cobra react catalog). */
-  | 'hiss';
+  | 'hiss'
+  /** Dragon: head up, jaw wide, sound arcs. */
+  | 'roar'
+  /** Peacock: the train opens into the full fan. */
+  | 'fan'
+  /** Eagle: head thrust and a sharp cry. */
+  | 'screech'
+  /** Cobra: a quick lunge. */
+  | 'strike'
+  /** Bob: thumbs up. */
+  | 'thumbsUp'
+  /** Bob: shoulders up, head tilt. */
+  | 'shrug'
+  /** Lawyer hat: gavel comes down with a bang. */
+  | 'gavel'
+  /** Lawyer hat: points with an exclamation. */
+  | 'objection'
+  /** Penguin: quick happy flipper flaps and a hop. */
+  | 'happyFlap'
+  /** The species' own signature move (`CompanionSpecies.signature`). */
+  | 'signature';
 
-/** Runs until stopped (`stop()`, a trip, the menu opening, or still motion). */
-export type LoopAct = 'pace' | 'sleep' | 'listen';
+/**
+ * Runs until stopped (`stop()`, a trip, the menu opening, or still motion).
+ * `work`: busy at a task (bob types on a laptop; others show thinking dots).
+ */
+export type LoopAct = 'pace' | 'sleep' | 'listen' | 'work';
 
 export type CompanionAct = OneShotAct | LoopAct;
 
@@ -36,14 +59,25 @@ export const ONE_SHOT_ACT_MS: Record<OneShotAct, number> = {
   point: 1200,
   breatheFire: 1100,
   hiss: 900,
+  roar: 1200,
+  fan: 1800,
+  screech: 900,
+  strike: 700,
+  thumbsUp: 1000,
+  shrug: 900,
+  gavel: 1000,
+  objection: 1200,
+  happyFlap: 900,
+  // Resolved to the species' signature act before playing; never shown itself.
+  signature: 1100,
 };
 
 export const ONE_SHOT_ACTS = Object.keys(ONE_SHOT_ACT_MS) as OneShotAct[];
-export const LOOP_ACTS: LoopAct[] = ['pace', 'sleep', 'listen'];
+export const LOOP_ACTS: LoopAct[] = ['pace', 'sleep', 'listen', 'work'];
 export const COMPANION_ACTS: CompanionAct[] = [...ONE_SHOT_ACTS, ...LOOP_ACTS];
 
 export function isLoopAct(value: unknown): value is LoopAct {
-  return value === 'pace' || value === 'sleep' || value === 'listen';
+  return value === 'pace' || value === 'sleep' || value === 'listen' || value === 'work';
 }
 
 export function isCompanionAct(value: unknown): value is CompanionAct {
@@ -113,8 +147,15 @@ export const DEFAULT_COMPANION_ACTS: Record<CompanionActEvent, ActCue> = {
   typing: 'listen',
 };
 
-export function mergeCompanionActs(config?: CompanionActsConfig): Record<CompanionActEvent, ActCue> {
-  return { ...DEFAULT_COMPANION_ACTS, ...config };
+/**
+ * Kit defaults, then the species' own defaults (e.g. bob types while busy),
+ * then the host's config, which always wins.
+ */
+export function mergeCompanionActs(
+  config?: CompanionActsConfig,
+  speciesCues?: CompanionActsConfig,
+): Record<CompanionActEvent, ActCue> {
+  return { ...DEFAULT_COMPANION_ACTS, ...speciesCues, ...config };
 }
 
 export type ResolvedCue = {

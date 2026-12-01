@@ -5,7 +5,7 @@
  */
 
 import { CROUCH_MS, clamp, LAND_MS, nextFacing, type Point } from './flight.js';
-import { type CompanionAct, isLoopAct, type LoopAct, ONE_SHOT_ACT_MS, ONE_SHOT_ACTS } from './acts.js';
+import { type CompanionAct, isLoopAct, type LoopAct, ONE_SHOT_ACT_MS, ONE_SHOT_ACTS, type OneShotAct } from './acts.js';
 import { planTrip, samplePace } from './locomotion.js';
 import {
   buildPerchRegistry,
@@ -33,7 +33,10 @@ import {
   COMPANION_SPECIES,
   type CompanionSpecies,
   getSpecies,
+  type Locomotion,
+  locomotionFor,
   pickIdle,
+  signatureFor,
   type SpeciesId,
 } from './species.js';
 import { COMPANION_FEET, COMPANION_VIEWBOX, type CompanionCorner, type CompanionMotion } from './types.js';
@@ -80,7 +83,13 @@ const IDLE_CLASSES = [
   ...new Set(Object.values(COMPANION_SPECIES).flatMap((sp) => sp.idle.map((p) => p.cls))),
 ];
 
-const REACT_MS: Record<ClickReaction, number> = {
+/** Ground locomotions keep the perched art (data-pose `walking`) and its shadow. */
+const GROUND: ReadonlySet<Locomotion> = new Set(['walk', 'crawl', 'strut', 'slide', 'vanish']);
+
+/** Reactions with their own classes; any other reaction is a one-shot act. */
+type ClassReaction = 'startle' | 'wave' | 'flap' | 'spin' | 'glow' | 'brim' | 'bounce' | 'reroll' | 'unfold' | 'breatheFire' | 'hiss';
+
+const REACT_MS: Record<ClassReaction, number> = {
   startle: 420,
   wave: 700,
   flap: 560,
@@ -95,7 +104,7 @@ const REACT_MS: Record<ClickReaction, number> = {
   hiss: ONE_SHOT_ACT_MS.hiss,
 };
 
-const REACT_CLASS: Record<ClickReaction, string> = {
+const REACT_CLASS: Record<ClassReaction, string> = {
   startle: 'cp-startle',
   wave: 'cp-wave',
   flap: 'cp-flap-react',
@@ -120,6 +129,9 @@ const ACT_CLASSES = ONE_SHOT_ACTS.map((a) => `cp-act-${a}`);
 export const VISIT_PERCH_ID = '__visit';
 
 const SETTLE_MS = 300;
+
+/** Minimum gap between the companion box and the viewport's left, right and top edges. */
+const EDGE_PX = 4;
 
 function normalizeElements(els: EngineElements): {
   bird: HTMLElement;
@@ -293,10 +305,16 @@ export class CompanionEngine {
     const hadLoop = this.stopLoop(true);
     const options = this.species.reactions;
     const pick: ClickReaction = kind ?? options[Math.floor(Math.random() * options.length)] ?? 'startle';
+    if (!(pick in REACT_CLASS)) {
+      // An act in the react catalog (fan, gavel, strike, …): play it as that act.
+      if (hadLoop) this.scheduleAmbient();
+      this.play(pick as OneShotAct);
+      return;
+    }
     this.clearLifeClasses();
     this.reacting = true;
-    const cls = REACT_CLASS[pick];
-    const ms = REACT_MS[pick];
+    const cls = REACT_CLASS[pick as ClassReaction];
+    const ms = REACT_MS[pick as ClassReaction];
     this.pulse(cls, ms);
     if (pick === 'reroll') this.later(() => this.rollFace(), ms / 2);
     this.later(() => {
@@ -315,6 +333,7 @@ export class CompanionEngine {
    */
   play(act: CompanionAct): void {
     if (this.destroyed || this.motion === 'still') return;
+    if (act === 'signature') act = signatureFor(this.species.id);
     if (isLoopAct(act)) {
       if (this.flying) this.pendingLoop = act;
       else this.startLoop(act);
@@ -458,12 +477,14 @@ export class CompanionEngine {
     await this.wait(CROUCH_MS);
     if (token !== this.token) return;
     bird.classList.remove('cp-crouch');
-    bird.dataset.pose = 'flying';
+    const from = { ...this.pos };
+    const locomotion = locomotionFor(this.species, from, this.perchPoint(name));
+    bird.dataset.pose = GROUND.has(locomotion) ? 'walking' : 'flying';
+    bird.dataset.trip = locomotion;
     // Hide ephemeral markers for perches we're leaving; keep destination shown.
     setPerchShown(this.registry, name);
 
-    const from = { ...this.pos };
-    const plan = planTrip(this.species.locomotion, from, this.perchPoint(name), this.corner === 'bl' ? 1 : -1);
+    const plan = planTrip(locomotion, from, this.perchPoint(name), this.corner === 'bl' ? 1 : -1);
     const upright = !!this.species.upright;
     const t0 = performance.now();
     let last = t0;
@@ -480,6 +501,8 @@ export class CompanionEngine {
         bird.classList.toggle('cp-gliding', s.phase === 'glide');
         bird.classList.toggle('cp-flaring', s.phase === 'flare');
         bird.dataset.phase = s.phase;
+        if (s.pose) bird.dataset.traitPose = s.pose;
+        else delete bird.dataset.traitPose;
         // Spin is a world rotation, so it sits outside the mirror (continuous as
         // the facing eases through 0); wrapped so a cut-short trip never unwinds.
         const spin = wrapDegrees(s.spin);
@@ -614,7 +637,11 @@ export class CompanionEngine {
     const ax = (COMPANION_FEET.x / COMPANION_VIEWBOX.w) * w;
     const ay = (COMPANION_FEET.y / COMPANION_VIEWBOX.h) * h;
     this.pos = { x, y };
-    bird.style.transform = `translate(${(x - ax).toFixed(1)}px, ${(y - ay).toFixed(1)}px)`;
+    // Keep the whole box on screen (matters for big avatars like the dragon at a corner perch).
+    const vw = typeof window === 'undefined' ? Infinity : window.innerWidth;
+    const left = clamp(x - ax, EDGE_PX, Math.max(EDGE_PX, vw - w - EDGE_PX));
+    const top = Math.max(EDGE_PX, y - ay);
+    bird.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
   }
 
   private face(f: number) {
@@ -644,6 +671,8 @@ export class CompanionEngine {
     bird.classList.remove(...TRIP_CLASSES);
     bird.dataset.pose = 'perched';
     delete bird.dataset.phase;
+    delete bird.dataset.trip;
+    delete bird.dataset.traitPose;
     this.setThread(null, 0);
     if (animate && this.species.locomotion === 'roll') this.rollFace();
     this.flying = false;

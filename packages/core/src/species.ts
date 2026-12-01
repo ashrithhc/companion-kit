@@ -5,6 +5,7 @@
  * prefs keep their shape.
  */
 
+import type { CompanionActsConfig, OneShotAct } from './acts.js';
 import type { CompanionLook } from './types.js';
 
 /**
@@ -18,6 +19,12 @@ import type { CompanionLook } from './types.js';
  * - roll:     bouncing hops with quarter-turn tumbles (dice)
  * - walk:     ground trot with hop/jumps (bob, penguin)
  * - crawl:    ground slither with a side-wave (cobra)
+ * - heavy:    flight with slow, powerful wingbeats (dragon)
+ * - soar:     wide gliding arc with few flaps, then a swoop onto the perch (eagle)
+ * - flutter:  zig-zag wander with bobbing (butterfly)
+ * - vanish:   smoke puff, gone, reappear at the destination (assassin)
+ * - strut:    walk with low steps and no jumps (peacock, short trips)
+ * - slide:    belly slide across flat ground (penguin)
  */
 export type Locomotion =
   | 'fly'
@@ -28,7 +35,13 @@ export type Locomotion =
   | 'rappel'
   | 'roll'
   | 'walk'
-  | 'crawl';
+  | 'crawl'
+  | 'heavy'
+  | 'soar'
+  | 'flutter'
+  | 'vanish'
+  | 'strut'
+  | 'slide';
 
 export type SpeciesId =
   | 'parrot'
@@ -68,7 +81,40 @@ export type ClickReaction =
   /** Dragon trait — same visual as the `breatheFire` one-shot act. */
   | 'breatheFire'
   /** Cobra trait — same visual as the `hiss` one-shot act. */
-  | 'hiss';
+  | 'hiss'
+  /** Any other one-shot act can sit in a react catalog; it plays as that act. */
+  | Exclude<OneShotAct, 'signature'>;
+
+/** Picker groups. */
+export type SpeciesGroup = 'birds' | 'creatures' | 'characters' | 'objects';
+
+export const SPECIES_GROUPS: { id: SpeciesGroup; label: string }[] = [
+  { id: 'birds', label: 'Birds' },
+  { id: 'creatures', label: 'Creatures' },
+  { id: 'characters', label: 'Characters' },
+  { id: 'objects', label: 'Objects' },
+];
+
+/** What kind of thing a trait is: an act, a way of moving, an idle habit, or a reaction to an event. */
+export type TraitKind = 'act' | 'locomotion' | 'idle' | 'cue';
+
+/** A species trait, for docs and pickers. Behaviour lives in acts, idle, cues and trip rules. */
+export type SpeciesTrait = { id: string; label: string; kind: TraitKind };
+
+/**
+ * Picks another locomotion for some trips. Rules are checked in order; the
+ * first match wins, otherwise the species' `locomotion` is used. Distances
+ * are screen pixels between the start and the landing point.
+ */
+export type TripRule = {
+  locomotion: Locomotion;
+  /** Trip at least this long. */
+  minDist?: number;
+  /** Trip at most this long. */
+  maxDist?: number;
+  /** Rise or drop of at most this much (flat-ish ground). */
+  maxRise?: number;
+};
 
 /** One idle pulse: class added to the companion for `ms`, picked by `weight`. */
 export type IdlePulse = { cls: string; ms: number; weight: number; double?: boolean };
@@ -89,6 +135,16 @@ export type CompanionSpecies = {
   size?: number;
   idle: IdlePulse[];
   reactions: ClickReaction[];
+  /** Picker group. */
+  group: SpeciesGroup;
+  /** Act played by the `signature` act. Default `cheer`. */
+  signature?: Exclude<OneShotAct, 'signature'>;
+  /** The species' own cue-sheet defaults; host `acts` config still wins. */
+  cues?: CompanionActsConfig;
+  /** Trips that use another locomotion (see TripRule). */
+  tripRules?: TripRule[];
+  /** Signature traits, for docs and pickers. */
+  traits?: SpeciesTrait[];
 };
 
 const BIRD_IDLE: IdlePulse[] = [
@@ -111,6 +167,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   parrot: {
     id: 'parrot',
     label: 'Parrot',
+    group: 'birds',
     locomotion: 'fly',
     looks: [
       { id: 'leaf', label: 'Leaf' },
@@ -122,6 +179,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   owl: {
     id: 'owl',
     label: 'Owlet',
+    group: 'birds',
     locomotion: 'fly',
     looks: [
       { id: 'night', label: 'Night' },
@@ -134,6 +192,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   guru: {
     id: 'guru',
     label: 'Guru',
+    group: 'characters',
     locomotion: 'levitate',
     upright: true,
     looks: [
@@ -151,6 +210,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   hat: {
     id: 'hat',
     label: 'Wind hat',
+    group: 'objects',
     locomotion: 'wind',
     looks: [
       { id: 'tweed', label: 'Tweed' },
@@ -167,6 +227,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   lantern: {
     id: 'lantern',
     label: 'Lantern',
+    group: 'objects',
     locomotion: 'levitate',
     upright: true,
     looks: [
@@ -183,6 +244,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   plane: {
     id: 'plane',
     label: 'Paper plane',
+    group: 'objects',
     locomotion: 'glide',
     looks: [
       { id: 'note', label: 'Note' },
@@ -198,6 +260,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   hummingbird: {
     id: 'hummingbird',
     label: 'Hummingbird',
+    group: 'birds',
     locomotion: 'hover',
     looks: [
       { id: 'emerald', label: 'Emerald' },
@@ -214,6 +277,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   raven: {
     id: 'raven',
     label: 'Raven',
+    group: 'birds',
     locomotion: 'fly',
     looks: [
       { id: 'ink', label: 'Ink' },
@@ -231,6 +295,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   spider: {
     id: 'spider',
     label: 'Spider',
+    group: 'creatures',
     locomotion: 'rappel',
     upright: true,
     looks: [
@@ -247,6 +312,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   dice: {
     id: 'dice',
     label: 'Dice',
+    group: 'objects',
     locomotion: 'roll',
     upright: true,
     looks: [
@@ -262,6 +328,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   peacock: {
     id: 'peacock',
     label: 'Peacock',
+    group: 'birds',
     locomotion: 'fly',
     looks: [
       { id: 'plume', label: 'Plume' },
@@ -274,11 +341,19 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
       { cls: 'cp-flick', ms: 480, weight: 0.18 },
       { cls: 'cp-hop', ms: 340, weight: 0.12 },
     ],
-    reactions: ['flap', 'wave', 'startle'],
+    reactions: ['fan', 'flap', 'startle'],
+    signature: 'fan',
+    cues: { success: 'fan' },
+    tripRules: [{ locomotion: 'strut', maxDist: 320 }],
+    traits: [
+      { id: 'fan', label: 'Fan display', kind: 'act' },
+      { id: 'strut', label: 'Struts on short trips', kind: 'locomotion' },
+    ],
   },
   eagle: {
     id: 'eagle',
     label: 'Eagle',
+    group: 'birds',
     locomotion: 'fly',
     looks: [
       { id: 'bald', label: 'Bald' },
@@ -291,27 +366,43 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
       { cls: 'cp-look-around', ms: 1800, weight: 0.12 },
       { cls: 'cp-hop', ms: 340, weight: 0.08 },
     ],
-    reactions: ['startle', 'flap'],
+    reactions: ['screech', 'startle', 'flap'],
+    signature: 'screech',
+    cues: { success: 'screech' },
+    tripRules: [{ locomotion: 'soar', minDist: 360 }],
+    traits: [
+      { id: 'soar', label: 'Soars on long trips', kind: 'locomotion' },
+      { id: 'swoop', label: 'Swoops in to land', kind: 'locomotion' },
+      { id: 'screech', label: 'Screech', kind: 'act' },
+    ],
   },
   butterfly: {
     id: 'butterfly',
     label: 'Butterfly',
-    locomotion: 'hover',
+    group: 'creatures',
+    locomotion: 'flutter',
     looks: [
       { id: 'monarch', label: 'Monarch' },
       { id: 'azure', label: 'Azure' },
     ],
     idle: [
       ...blink(0.3),
-      { cls: 'cp-wing-fidget', ms: 720, weight: 0.4 },
+      { cls: 'cp-wing-fidget', ms: 720, weight: 0.2 },
+      { cls: 'cp-bask', ms: 2400, weight: 0.3 },
       { cls: 'cp-sway', ms: 1800, weight: 0.2 },
       { cls: 'cp-hop', ms: 340, weight: 0.1 },
     ],
     reactions: ['flap', 'startle'],
+    signature: 'dance',
+    traits: [
+      { id: 'flutter', label: 'Flutter path', kind: 'locomotion' },
+      { id: 'bask', label: 'Basks, wings opening and closing', kind: 'idle' },
+    ],
   },
   cobra: {
     id: 'cobra',
     label: 'Cobra',
+    group: 'creatures',
     locomotion: 'crawl',
     upright: true,
     looks: [
@@ -324,11 +415,19 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
       { cls: 'cp-lean', ms: 1500, weight: 0.2 },
       { cls: 'cp-flick', ms: 480, weight: 0.1 },
     ],
-    reactions: ['hiss', 'startle', 'bounce'],
+    reactions: ['hiss', 'strike', 'startle'],
+    signature: 'hiss',
+    cues: { error: 'strike' },
+    traits: [
+      { id: 'hiss', label: 'Hiss', kind: 'act' },
+      { id: 'strike', label: 'Strike', kind: 'act' },
+      { id: 'charm', label: 'Charmer sway while listening', kind: 'cue' },
+    ],
   },
   bob: {
     id: 'bob',
     label: 'Bob',
+    group: 'characters',
     locomotion: 'walk',
     upright: true,
     looks: [
@@ -339,14 +438,24 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
       ...blink(0.35),
       { cls: 'cp-tilt', ms: 1550, weight: 0.25 },
       { cls: 'cp-lean', ms: 1500, weight: 0.2 },
-      { cls: 'cp-hop', ms: 340, weight: 0.2 },
+      { cls: 'cp-hop', ms: 340, weight: 0.12 },
+      { cls: 'cp-sip', ms: 1800, weight: 0.18 },
     ],
-    reactions: ['wave', 'bounce', 'startle'],
+    reactions: ['wave', 'thumbsUp', 'bounce'],
+    signature: 'thumbsUp',
+    cues: { success: 'thumbsUp', error: 'shrug', busy: 'work' },
+    traits: [
+      { id: 'thumbsUp', label: 'Thumbs up', kind: 'act' },
+      { id: 'shrug', label: 'Shrug', kind: 'act' },
+      { id: 'work', label: 'Types on a laptop while busy', kind: 'cue' },
+      { id: 'sip', label: 'Coffee sip', kind: 'idle' },
+    ],
   },
   dragon: {
     id: 'dragon',
     label: 'Dragon',
-    locomotion: 'glide',
+    group: 'creatures',
+    locomotion: 'heavy',
     size: 1.6,
     looks: [
       { id: 'soot', label: 'Soot' },
@@ -358,13 +467,24 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
       { cls: 'cp-glow-pulse', ms: 1600, weight: 0.22 },
       { cls: 'cp-tilt', ms: 1550, weight: 0.14 },
       { cls: 'cp-hop', ms: 340, weight: 0.08 },
+      { cls: 'cp-smoke', ms: 1400, weight: 0.2 },
     ],
-    reactions: ['breatheFire', 'glow', 'flap', 'startle'],
+    reactions: ['breatheFire', 'roar', 'glow', 'flap'],
+    signature: 'breatheFire',
+    cues: { success: 'roar' },
+    traits: [
+      { id: 'heavy', label: 'Heavy flight', kind: 'locomotion' },
+      { id: 'breatheFire', label: 'Breathe fire', kind: 'act' },
+      { id: 'roar', label: 'Roar', kind: 'act' },
+      { id: 'smoke', label: 'Smoke puffs', kind: 'idle' },
+      { id: 'ember', label: 'Ember glow while busy', kind: 'cue' },
+    ],
   },
   assassin: {
     id: 'assassin',
     label: 'Assassin',
-    locomotion: 'wind',
+    group: 'characters',
+    locomotion: 'vanish',
     upright: true,
     looks: [
       { id: 'shroud', label: 'Shroud' },
@@ -374,13 +494,20 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
       ...blink(0.3),
       { cls: 'cp-lean', ms: 1500, weight: 0.3 },
       { cls: 'cp-look-around', ms: 1800, weight: 0.25 },
-      { cls: 'cp-hop', ms: 340, weight: 0.15 },
+      { cls: 'cp-hop', ms: 340, weight: 0.1 },
+      { cls: 'cp-scarf', ms: 1600, weight: 0.25 },
     ],
     reactions: ['startle', 'spin'],
+    signature: 'flip',
+    traits: [
+      { id: 'vanish', label: 'Vanishes and reappears', kind: 'locomotion' },
+      { id: 'scarf', label: 'Scarf streams as it moves', kind: 'idle' },
+    ],
   },
   lawyerHat: {
     id: 'lawyerHat',
     label: 'Lawyer hat',
+    group: 'characters',
     locomotion: 'wind',
     looks: [
       { id: 'brief', label: 'Brief' },
@@ -390,13 +517,22 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
       ...blink(0.3),
       { cls: 'cp-brim-twitch', ms: 520, weight: 0.28 },
       { cls: 'cp-tilt', ms: 1550, weight: 0.25 },
-      { cls: 'cp-lean', ms: 1500, weight: 0.17 },
+      { cls: 'cp-lean', ms: 1500, weight: 0.1 },
+      { cls: 'cp-specs', ms: 900, weight: 0.2 },
     ],
-    reactions: ['brim', 'wave', 'startle'],
+    reactions: ['gavel', 'objection', 'brim'],
+    signature: 'gavel',
+    cues: { error: 'gavel', select: 'objection' },
+    traits: [
+      { id: 'gavel', label: 'Gavel slam', kind: 'act' },
+      { id: 'objection', label: 'Objection', kind: 'act' },
+      { id: 'specs', label: 'Adjusts spectacles', kind: 'idle' },
+    ],
   },
   penguin: {
     id: 'penguin',
     label: 'Penguin',
+    group: 'birds',
     locomotion: 'walk',
     upright: true,
     looks: [
@@ -409,7 +545,15 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
       { cls: 'cp-tilt', ms: 1550, weight: 0.2 },
       { cls: 'cp-hop', ms: 340, weight: 0.15 },
     ],
-    reactions: ['bounce', 'wave', 'startle'],
+    reactions: ['happyFlap', 'bounce', 'wave'],
+    signature: 'happyFlap',
+    cues: { success: 'happyFlap' },
+    tripRules: [{ locomotion: 'slide', minDist: 120, maxRise: 60 }],
+    traits: [
+      { id: 'slide', label: 'Belly slide on flat ground', kind: 'locomotion' },
+      { id: 'waddle', label: 'Waddle', kind: 'locomotion' },
+      { id: 'happyFlap', label: 'Happy flap', kind: 'act' },
+    ],
   },
 };
 
@@ -460,6 +604,28 @@ export function getSpecies(id: SpeciesId | string): CompanionSpecies {
 /** Draw size of a species relative to the default companion (1 unless set). */
 export function speciesSize(id: SpeciesId | string): number {
   return getSpecies(id).size ?? 1;
+}
+
+/** The species' signature act (`cheer` when it has none). */
+export function signatureFor(id: SpeciesId | string): Exclude<OneShotAct, 'signature'> {
+  return getSpecies(id).signature ?? 'cheer';
+}
+
+/** Locomotion for one trip: the first matching trip rule, else the species default. */
+export function locomotionFor(
+  species: CompanionSpecies,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Locomotion {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const rise = Math.abs(to.y - from.y);
+  for (const r of species.tripRules ?? []) {
+    if (r.minDist != null && dist < r.minDist) continue;
+    if (r.maxDist != null && dist > r.maxDist) continue;
+    if (r.maxRise != null && rise > r.maxRise) continue;
+    return r.locomotion;
+  }
+  return species.locomotion;
 }
 
 /** Default (first) look of a species. */
