@@ -20,13 +20,26 @@ Two additions that let the host app shape what the companion does and offers.
 | `point` | one-shot | Lean forward (used after `goTo`) |
 | `breatheFire` | one-shot | Dragon trait: head lean + fire plume (also in the dragon react catalog) |
 | `hiss` | one-shot | Cobra trait: hood flare + tongue flick (also in the cobra react catalog) |
+| `roar` | one-shot | Head up and shake with sound arcs (dragon's success cue) |
+| `fan` | one-shot | Puffs up; the peacock opens its full fan |
+| `screech` | one-shot | Head thrust with sound arcs (eagle) |
+| `strike` | one-shot | Quick lunge; the cobra rises and flares its hood |
+| `thumbsUp` | one-shot | Nod with sparks; bob raises a thumbs-up |
+| `shrug` | one-shot | Shoulders up, head tilt; bob's arms go out |
+| `gavel` | one-shot | Bounce with a bang; the lawyer hat swings its gavel |
+| `objection` | one-shot | Point with a red "!" |
+| `happyFlap` | one-shot | Two hops, wings flapping, sparks (penguin) |
+| `signature` | one-shot | Plays the species' own move: `signatureFor(id)` (`cheer` when it has none) |
 | `pace` | loop | Walks back and forth along its perch in its own way: birds hop, the hummingbird hovers, guru and lantern float, dice roll, the spider scuttles, the hat skids, the plane circles, bob/penguin trot, cobra slithers |
 | `sleep` | loop | Eyes shut, slow breathing, Zs |
-| `listen` | loop | Leans in with a pulsing ring |
+| `listen` | loop | Leans in with a pulsing ring; the cobra sways like a charmed snake |
+| `work` | loop | Busy at a task: thinking dots; bob types on a laptop, the dragon's chest glows |
 
 One-shots add `cp-act-<name>` to the companion and animate the `.cp-act` group
 inside the rig (so they follow its facing). Loops set `data-act`. Effects
-(`.cp-fx-*`: dots, Zs, sparks, ring) sit outside the rig so they never mirror.
+(`.cp-fx-*`: dots, Zs, sparks, ring, roar arcs, bang, "!") sit outside the rig;
+the roar arcs and bang mirror with `data-facing` when the companion rests facing
+right.
 `still` motion and reduced motion turn acts off; `quiet` (kit item) does too.
 
 ### Cue sheet
@@ -90,7 +103,27 @@ Cue sheet example for a dragon host:
 ```
 
 Or keep `click: 'menu+react'` so `react()` randomly picks from the species
-catalog (dragon includes `breatheFire`; cobra includes `hiss`).
+catalog (dragon includes `breatheFire` and `roar`; cobra includes `hiss` and
+`strike`). Any one-shot act can sit in a react catalog; it plays as that act.
+
+### Species cues and `signature`
+
+Some species bring their own cue-sheet defaults. They sit between the kit
+defaults and your `acts` prop, so your config always wins:
+
+| Species | Cues |
+|---|---|
+| Dragon | success → `roar` |
+| Peacock | success → `fan` |
+| Eagle | success → `screech` |
+| Penguin | success → `happyFlap` |
+| Cobra | error → `strike` |
+| Bob | success → `thumbsUp`, error → `shrug`, busy → `work` |
+| Lawyer hat | error → `gavel`, select → `objection` |
+
+`mergeCompanionActs(acts, species.cues)` does the merge. To give every avatar
+one line, use `signature`: `acts={{ success: 'signature' }}` makes the peacock
+fan, the dragon breathe fire and the lawyer slam the gavel.
 
 ## Menus
 

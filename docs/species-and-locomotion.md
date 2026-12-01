@@ -1,7 +1,7 @@
 # Species & locomotion
 
 The kit started with two birds that fly. It now has nineteen avatars ("species")
-and nine ways to move between perches. Hosts pick a look; the look decides the
+and fifteen ways to move between perches. Hosts pick a look; the look decides the
 species, and the species decides how it moves, idles and reacts to a click.
 
 ## Why
@@ -18,16 +18,16 @@ needed a different way to travel, not just new art.
 | Parrot | Leaf, Midnight | fly | blink, tilt, look-around, wing fidget, flick, ruffle, hop | startle / wave / flap |
 | Owlet | Night, Lapis, Lamp | fly | same as parrot | startle / wave / flap |
 | Raven | Ink, Frost | fly | blink, head tilt, wing fidget, tail flick, hop | startle / flap |
-| Eagle | Bald, Copper | fly | blink, tilt, wing fidget, look-around, hop | startle / flap |
-| Peacock | Plume, Sapphire | fly | blink, tilt, wing fidget, flick, hop | flap / wave / startle |
+| Eagle | Bald, Copper | fly | blink, tilt, wing fidget, look-around, hop | screech / startle / flap |
+| Peacock | Plume, Sapphire | fly | blink, tilt, wing fidget, flick, hop | fan / flap / startle |
 | Hummingbird | Emerald, Amethyst | hover | blink, tail flick, wing fidget, hop | startle / flap |
-| Butterfly | Monarch, Azure | hover | blink, wing fidget, sway, hop | flap / startle |
-| Penguin | Tuxedo, Iceberg | walk | blink, wobble, tilt, hop | bounce / wave / startle |
-| Dragon | Soot, Crimson | glide | blink, wing fidget, glow pulse, tilt, hop | **breatheFire** / glow / flap / startle |
-| Cobra | Olive, Sand | crawl | blink, sway, lean, flick | **hiss** / startle / bounce |
-| Bob | Ash, Field | walk | blink, tilt, lean, hop | wave / bounce / startle |
-| Assassin | Shroud, Veil | wind | blink, lean, look-around, hop | startle / spin |
-| Lawyer hat | Brief, Gavel | wind | blink, brim twitch, tilt, lean | brim / wave / startle |
+| Butterfly | Monarch, Azure | flutter | blink, wing fidget, bask, sway, hop | flap / startle |
+| Penguin | Tuxedo, Iceberg | walk | blink, wobble, tilt, hop | happyFlap / bounce / wave |
+| Dragon | Soot, Crimson | heavy | blink, wing fidget, glow pulse, smoke puffs, tilt, hop | **breatheFire** / roar / glow / flap |
+| Cobra | Olive, Sand | crawl | blink, sway, lean, flick | **hiss** / strike / startle |
+| Bob | Ash, Field | walk | blink, tilt, lean, coffee sip, hop | wave / thumbsUp / bounce |
+| Assassin | Shroud, Veil | vanish | blink, lean, look-around, scarf, hop | startle / spin |
+| Lawyer hat | Brief, Gavel | wind | blink, brim twitch, tilt, lean, spectacles | gavel / objection / brim |
 | Guru | Saffron, Dusk | levitate | blink, halo pulse, sway, hop | spin / glow |
 | Lantern | Ember, Jade | levitate | blink, glow pulse, sway (tassel always sways) | glow / bounce |
 | Wind hat | Tweed, Moss | wind | blink, brim twitch, lean, hop | brim flutter / startle |
@@ -38,13 +38,58 @@ needed a different way to travel, not just new art.
 Guru, lantern, spider, dice, cobra, bob, assassin and penguin are **upright**:
 front-facing art that never mirrors to face the direction of travel.
 
+## Traits
+
+Each newer avatar has its own traits. Species carry them as data:
+`traits` (for docs and pickers), `signature` (the `signature` act), `cues`
+(cue-sheet defaults, see [acts-and-menus.md](acts-and-menus.md)), `tripRules`
+(another locomotion for some trips) and idle habits in `idle`.
+
+| Avatar | Traits |
+|---|---|
+| Dragon | **breatheFire** / roar / glow / flap |
+| Peacock | fan / flap / startle |
+| Eagle | screech / startle / flap |
+| Butterfly | **flutter** path (zig-zag wander), bask (idle `cp-bask`: wings open and close) |
+| Penguin | happyFlap / bounce / wave |
+| Cobra | **hiss** / strike / startle |
+| Bob | wave / thumbsUp / bounce |
+| Assassin | **vanish**: smoke, gone while crossing, smoke at the perch; scarf streams (idle `cp-scarf`, pacing) |
+| Lawyer hat | gavel / objection / brim |
+
+`locomotionFor(species, from, to)` picks the trip's locomotion from the rules.
+During a trip the companion carries `data-trip` (the locomotion in use). Ground
+trips (walk, crawl, strut, slide, vanish) set `data-pose="walking"`: the perched
+art and its shadow stay up and the rest-pose transition is off.
+
+### Trait poses
+
+A trip can switch the rig to a whole other body. The sample's `pose` becomes
+`data-trait-pose` on the companion, and CSS shows `.cp-pose-<name>` in place of
+`.cp-pose-base` (today: the penguin's belly slide). Act-only trait art (the
+peacock fan, bob's laptop and thumb, the gavel) is shown by the act's class.
+
+## Picker groups
+
+Species belong to a `group` (`birds`, `creatures`, `characters`, `objects`;
+`SPECIES_GROUPS`). `groupSpecies(ids)` splits a list in that order, and both the
+menu's avatar view and `CompanionSettingsSection` show group headings when more
+than one group is present. Override the headings with
+`labels.avatarGroups` (menu) or `labels.speciesGroups` (settings).
+`COMPANION_SPECIES_IDS` is now in group order.
+
 ## Size
 
 Species can draw bigger than the default 64×77 px companion. `size` on the
 species (`speciesSize(id)`) is set by `CompanionHost` as `--cp-size` on the
 companion button, and the box, halo and art scale with it. The engine anchors the
 feet from the rendered box, so a bigger avatar still lands on its perch. Only the
-dragon sets one today (**1.6×**, about 102×123 px).
+dragon sets one today (**1.6×**, about 102×123 px). `CompanionHost` also takes
+a `size` prop that multiplies every species' size (e.g. `size={0.8}`).
+
+The engine keeps the whole companion box at least 4 px inside the left, right
+and top edges of the viewport, so a big avatar on a corner perch is never
+clipped.
 
 ## Poses
 
@@ -73,6 +118,12 @@ with the live landing point, like the original flight.
 | `roll` | 2–4 bouncing hops; each hop is a half-turn tumble, so it lands square | `hop` |
 | `walk` | Ground trot with alternating low steps and taller jumps (bob, penguin) | `trot`, `jump`, `hop` |
 | `crawl` | Ground slither with a lateral sine wave (cobra) | `slither`, `coil` |
+| `heavy` | The original flight, 35% slower, with deep bobbing wingbeats (dragon) | `flap`, `glide`, `flare` |
+| `soar` | A few flaps up into a high arc, a long glide, then a swoop and a flare (eagle, long trips) | `flap`, `glide`, `dive`, `flare` |
+| `flutter` | Lifted zig-zag wander with quick bobbing (butterfly) | `flutter` |
+| `vanish` | Stays put in smoke, crosses unseen, reappears on the perch (assassin) | `vanish`, `gone`, `appear` |
+| `strut` | Many low steps with a head-bob, no jumps (peacock, short trips) | `strut` |
+| `slide` | Hop onto the belly, slide and slow down, hop up (penguin, flat trips) | `hop`, `slide` |
 
 Near-vertical trips (the usual home ↔ top pair) bulge into the page, as flight
 always did.
