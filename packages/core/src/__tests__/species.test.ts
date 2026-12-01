@@ -8,6 +8,7 @@ import {
   isCompanionLook,
   pickIdle,
   speciesForLook,
+  speciesSize,
 } from '../species.js';
 import { normalizeLook } from '../types.js';
 
@@ -79,5 +80,14 @@ describe('companion species', () => {
   it('keeps bird idle odds summing to one', () => {
     const sum = COMPANION_SPECIES.parrot.idle.reduce((s, p) => s + p.weight, 0);
     assert.ok(Math.abs(sum - 1) < 1e-9);
+  });
+
+  it('draws the dragon big and everyone else at kit size', () => {
+    assert.equal(speciesSize('dragon'), 1.6);
+    assert.equal(speciesForLook('soot').size, 1.6);
+    for (const id of COMPANION_SPECIES_IDS) {
+      if (id !== 'dragon') assert.equal(speciesSize(id), 1, id);
+    }
+    assert.equal(speciesSize('nope'), 1);
   });
 });

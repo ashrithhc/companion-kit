@@ -27,6 +27,7 @@ export {
   COMPANION_SPECIES_IDS,
   defaultLookFor,
   getSpecies,
+  speciesSize,
   isCompanionLook,
   pickIdle,
   speciesForLook,

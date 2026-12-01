@@ -81,6 +81,12 @@ export type CompanionSpecies = {
   looks: { id: CompanionLook; label: string }[];
   /** Front-facing art that never mirrors to face its travel direction. */
   upright?: boolean;
+  /**
+   * Draw size relative to the kit's 64×77 px companion (default 1). The host
+   * sets it as `--cp-size` on the companion; the engine anchors the feet from
+   * the rendered box, so a bigger avatar still lands on its perch.
+   */
+  size?: number;
   idle: IdlePulse[];
   reactions: ClickReaction[];
 };
@@ -341,6 +347,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
     id: 'dragon',
     label: 'Dragon',
     locomotion: 'glide',
+    size: 1.6,
     looks: [
       { id: 'soot', label: 'Soot' },
       { id: 'crimson', label: 'Crimson' },
@@ -448,6 +455,11 @@ export function speciesForLook(look: CompanionLook | string): CompanionSpecies {
 
 export function getSpecies(id: SpeciesId | string): CompanionSpecies {
   return COMPANION_SPECIES[(id in COMPANION_SPECIES ? id : 'parrot') as SpeciesId];
+}
+
+/** Draw size of a species relative to the default companion (1 unless set). */
+export function speciesSize(id: SpeciesId | string): number {
+  return getSpecies(id).size ?? 1;
 }
 
 /** Default (first) look of a species. */
