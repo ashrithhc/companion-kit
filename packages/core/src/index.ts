@@ -31,6 +31,7 @@ export {
   signatureFor,
   locomotionFor,
   SPECIES_GROUPS,
+  groupSpecies,
   isCompanionLook,
   pickIdle,
   speciesForLook,

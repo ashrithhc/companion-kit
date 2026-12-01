@@ -646,6 +646,8 @@ export class CompanionEngine {
 
   private face(f: number) {
     this.flip = f;
+    // Effects outside the rig (roar arcs, gavel bang) mirror on this.
+    this.bird.dataset.facing = f < 0 ? 'right' : 'left';
     this.rig.style.transform = `scale(${f}, 1)`;
   }
 

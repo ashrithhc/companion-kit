@@ -557,7 +557,7 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   },
 };
 
-/** Species in picker order. */
+/** Species in picker order, grouped (birds, creatures, characters, objects). */
 export const COMPANION_SPECIES_IDS: SpeciesId[] = [
   'parrot',
   'owl',
@@ -565,10 +565,11 @@ export const COMPANION_SPECIES_IDS: SpeciesId[] = [
   'eagle',
   'peacock',
   'hummingbird',
-  'butterfly',
   'penguin',
+  'butterfly',
   'dragon',
   'cobra',
+  'spider',
   'bob',
   'assassin',
   'lawyerHat',
@@ -576,7 +577,6 @@ export const COMPANION_SPECIES_IDS: SpeciesId[] = [
   'lantern',
   'hat',
   'plane',
-  'spider',
   'dice',
 ];
 
@@ -626,6 +626,18 @@ export function locomotionFor(
     return r.locomotion;
   }
   return species.locomotion;
+}
+
+/**
+ * Split species into picker groups, in SPECIES_GROUPS order, keeping the given
+ * order inside each group. Empty groups are left out.
+ */
+export function groupSpecies(
+  ids: readonly SpeciesId[],
+): { id: SpeciesGroup; label: string; ids: SpeciesId[] }[] {
+  return SPECIES_GROUPS.map((g) => ({ ...g, ids: ids.filter((id) => getSpecies(id).group === g.id) })).filter(
+    (g) => g.ids.length > 0,
+  );
 }
 
 /** Default (first) look of a species. */
