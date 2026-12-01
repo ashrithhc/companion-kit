@@ -13,6 +13,15 @@ export const COMPANION_GREETINGS: Record<SpeciesId, string> = {
   plane: 'Where should I fly?',
   spider: 'Need something? I’ve got a thread for that.',
   dice: 'Feeling lucky? Pick one.',
+  peacock: 'Shall we make an entrance?',
+  eagle: 'Ready when you are.',
+  butterfly: 'Where shall we flutter?',
+  cobra: 'Ssspeak. I’m listening.',
+  bob: 'Hey — where to?',
+  dragon: 'Name it. I’ll fetch it… carefully.',
+  assassin: 'Point the mark.',
+  lawyerHat: 'State your case.',
+  penguin: 'Waddle with me?',
 };
 
 /** `greeting` helper for CompanionHost: the current avatar's line. */

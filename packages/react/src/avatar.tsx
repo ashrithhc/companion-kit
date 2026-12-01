@@ -1,7 +1,6 @@
 /**
  * Companion artwork: parrot rig (Leaf / Midnight), Owlet rig (Night / Lapis / Lamp),
- * and the newer species rigs in ./rigs (guru, hat, lantern, plane, hummingbird,
- * raven, spider, dice). The look id picks the species.
+ * and the newer species rigs in ./rigs. The look id picks the species.
  *
  * Art faces left in a 100×120 viewBox with the feet at (52, 88). Colours come from
  * `[data-companion-look]` custom properties in companion-core styles.
@@ -297,7 +296,7 @@ const SPARKS: [number, number, string][] = [
   [52, 4, '#0f8f8a'],
 ];
 
-/** Act effects (thinking dots, sleep Zs, cheer sparks, listening ring); hidden unless an act shows them. */
+/** Act effects (thinking dots, sleep Zs, cheer sparks, fire plume, listening ring); hidden unless an act shows them. */
 function ActEffects() {
   return (
     <g className="cp-fx">
@@ -322,6 +321,11 @@ function ActEffects() {
             d={`M${x} ${y - 6}l2 4.2 4.2 2-4.2 2-2 4.2-2-4.2-4.2-2 4.2-2z`}
           />
         ))}
+      </g>
+      <g className="cp-fx-fire">
+        <path fill="#ff6b2c" d="M28 48C18 44 8 40 4 36C10 38 16 42 22 44C14 36 10 28 12 22C18 30 24 38 28 48Z" />
+        <path fill="#ffc14a" d="M26 46C18 42 12 38 10 34C14 36 18 40 22 42C16 36 14 30 16 26C20 32 24 38 26 46Z" />
+        <path fill="#fff3c0" d="M24 44C18 40 15 36 14 33C16 35 18 38 21 40C17 36 16 32 17 30C20 34 22 38 24 44Z" />
       </g>
       <ellipse className="cp-fx-listen" cx="52" cy="58" rx="46" ry="40" />
     </g>

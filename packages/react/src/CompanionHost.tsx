@@ -11,6 +11,7 @@ import {
   type CompanionLook,
   type CompanionMotion,
   type CompanionPerchDef,
+  type CompanionPortalDef,
   type CompanionPrefs,
   type CompanionPrefsStore,
   createCompanionController,
@@ -26,6 +27,7 @@ import {
   mergePerchDefs,
   ONE_SHOT_ACT_MS,
   type PerchId,
+  type PortalId,
   resolveCue,
   type SpeciesId,
   speciesForLook,
@@ -66,6 +68,15 @@ export type CompanionHostPerch = Omit<CompanionPerchDef, 'id'> & {
   target?: CompanionPerchTarget;
 };
 
+/**
+ * Host portal registration (travel anchors, distinct from rest perches).
+ * Web host decides where portals may open; companion travels via `portalTo(id)`.
+ */
+export type CompanionHostPortal = Omit<CompanionPortalDef, 'id'> & {
+  id: PortalId;
+  target: CompanionPerchTarget;
+};
+
 /** Kit controls at the foot of the menu. */
 export type CompanionKitItem = 'avatar' | 'quiet' | 'home' | 'hide';
 
@@ -101,6 +112,11 @@ export type CompanionHostProps = {
    * rails unless you replace them with the same ids. See docs/perches-and-idle-motion.md.
    */
   perches?: CompanionHostPerch[];
+  /**
+   * Named portal anchors for travel actions (`controller.portalTo(id)`).
+   * Distinct from perches — not used for ambient wandering. See docs/portals.md.
+   */
+  portals?: CompanionHostPortal[];
   /** Navigate when a menu item has href and no onSelect. */
   onNavigate?: (href: string) => void;
   /**
@@ -251,6 +267,7 @@ export function CompanionHost({
   look: lookProp,
   prefsStore = defaultCompanionPrefsStore,
   perches: perchesProp,
+  portals: portalsProp,
   onNavigate,
   renderLink = defaultRenderLink,
   menuLabel,
@@ -283,6 +300,8 @@ export function CompanionHost({
   const openRef = useRef(false);
   const perchesPropRef = useRef(perchesProp);
   perchesPropRef.current = perchesProp;
+  const portalsPropRef = useRef(portalsProp);
+  portalsPropRef.current = portalsProp;
   const [prefs, setPrefs] = useState<CompanionPrefs | null>(null);
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -319,6 +338,12 @@ export function CompanionHost({
     }));
     return mergePerchDefs(extras, createDefaultPerchDefs());
   }, [perchesProp]);
+
+  const portalDefs = useMemo(
+    (): CompanionPortalDef[] =>
+      (portalsProp ?? []).map(({ id, pair, enabled }) => ({ id, pair, enabled })),
+    [portalsProp],
+  );
 
   /** Kit still paints home/top unless the host supplies a target for that id. */
   const kitRendersHome = !perchesProp?.some((p) => p.id === DEFAULT_HOME_PERCH_ID && p.target != null);
@@ -383,6 +408,15 @@ export function CompanionHost({
     return elements;
   }, [kitRendersHome, kitRendersTop]);
 
+  const collectPortalElements = useCallback((): Record<PortalId, HTMLElement> => {
+    const elements: Record<PortalId, HTMLElement> = {};
+    for (const p of portalsPropRef.current ?? []) {
+      const el = resolvePerchTarget(p.target);
+      if (el) elements[p.id] = el;
+    }
+    return elements;
+  }, []);
+
   useLayoutEffect(() => {
     if (!shown) return;
     const bird = birdRef.current;
@@ -397,6 +431,8 @@ export function CompanionHost({
         corner: cornerRef.current,
         motion: motionRef.current,
         perchDefs,
+        portalDefs,
+        portalElements: collectPortalElements(),
         species: speciesRef.current,
         onSettle: (a) => placeMenu(a),
       },
@@ -406,7 +442,7 @@ export function CompanionHost({
       engine.destroy();
       engineRef.current = null;
     };
-  }, [shown, placeMenu, perchDefs, collectPerchElements]);
+  }, [shown, placeMenu, perchDefs, portalDefs, collectPerchElements, collectPortalElements]);
 
   useEffect(() => {
     engineRef.current?.setMotion(motion);
@@ -426,7 +462,13 @@ export function CompanionHost({
     engine.setPerches(perchDefs, collectPerchElements());
   }, [perchDefs, collectPerchElements, shown]);
 
-  // Controller commands (useCompanion / whileBusy / goTo …).
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || !shown) return;
+    engine.setPortals(portalDefs, collectPortalElements());
+  }, [portalDefs, collectPortalElements, shown]);
+
+  // Controller commands (useCompanion / whileBusy / goTo / portalTo …).
   useEffect(
     () =>
       controller.subscribe((cmd) => {
@@ -460,6 +502,10 @@ export function CompanionHost({
             }
             break;
           }
+          case 'portalTo':
+            setOpen(false);
+            void engine.portalTo(cmd.id, { then: cmd.then, dwellMs: cmd.dwellMs });
+            break;
           case 'home':
             void engine.goHome();
             break;
