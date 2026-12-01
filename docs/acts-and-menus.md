@@ -18,13 +18,28 @@ Two additions that let the host app shape what the companion does and offers.
 | `bow` | one-shot | Slow bow |
 | `think` | one-shot | Tilt with thinking dots |
 | `point` | one-shot | Lean forward (used after `goTo`) |
-| `pace` | loop | Walks back and forth along its perch in its own way: birds hop, the hummingbird hovers, guru and lantern float, dice roll, the spider scuttles, the hat skids, the plane circles |
+| `breatheFire` | one-shot | Dragon trait: head lean + fire plume (also in the dragon react catalog) |
+| `hiss` | one-shot | Cobra trait: hood flare + tongue flick (also in the cobra react catalog) |
+| `roar` | one-shot | Head up and shake with sound arcs (dragon's success cue) |
+| `fan` | one-shot | Puffs up; the peacock opens its full fan |
+| `screech` | one-shot | Head thrust with sound arcs (eagle) |
+| `strike` | one-shot | Quick lunge; the cobra rises and flares its hood |
+| `thumbsUp` | one-shot | Nod with sparks; bob raises a thumbs-up |
+| `shrug` | one-shot | Shoulders up, head tilt; bob's arms go out |
+| `gavel` | one-shot | Bounce with a bang; the lawyer hat swings its gavel |
+| `objection` | one-shot | Point with a red "!" |
+| `happyFlap` | one-shot | Two hops, wings flapping, sparks (penguin) |
+| `signature` | one-shot | Plays the species' own move: `signatureFor(id)` (`cheer` when it has none) |
+| `pace` | loop | Walks back and forth along its perch in its own way: birds hop, the hummingbird hovers, guru and lantern float, dice roll, the spider scuttles, the hat skids, the plane circles, bob/penguin trot, cobra slithers |
 | `sleep` | loop | Eyes shut, slow breathing, Zs |
-| `listen` | loop | Leans in with a pulsing ring |
+| `listen` | loop | Leans in with a pulsing ring; the cobra sways like a charmed snake |
+| `work` | loop | Busy at a task: thinking dots; bob types on a laptop, the dragon's chest glows |
 
 One-shots add `cp-act-<name>` to the companion and animate the `.cp-act` group
 inside the rig (so they follow its facing). Loops set `data-act`. Effects
-(`.cp-fx-*`: dots, Zs, sparks, ring) sit outside the rig so they never mirror.
+(`.cp-fx-*`: dots, Zs, sparks, ring, roar arcs, bang, "!") sit outside the rig;
+the roar arcs and bang mirror with `data-facing` when the companion rests facing
+right.
 `still` motion and reduced motion turn acts off; `quiet` (kit item) does too.
 
 ### Cue sheet
@@ -57,6 +72,8 @@ const companion = useCompanion();
 companion.play('dance');
 await companion.whileBusy(save(), { success: 'cheer', error: 'shake' });
 companion.goTo('#compose', { then: 'point', dwellMs: 4000 });
+companion.portalTo('dock', { then: 'cheer' });
+companion.play('breatheFire'); // or 'hiss' for cobra
 companion.goHome();
 companion.emit('success');
 ```
@@ -66,12 +83,47 @@ companion.emit('success');
   until it closes (and until any select act has finished).
 - `goTo` turns the element into a temporary perch (top edge, centred), plays
   `then` on arrival and returns home after `dwellMs` in every motion mode.
+- `portalTo` opens a host-registered portal (enter → travel → exit; reduced
+  motion snaps). See [portals.md](portals.md).
 - Without a provider, `useCompanion()` returns a detached controller, so calls
   are always safe. `createCompanionController()` (core) works outside React;
   pass it to both the provider and any non-React code.
 
 Engine API for non-React hosts: `play(act)`, `stopAct()`, `currentAct()`,
-`goTo(el, { then, dwellMs })`, `goHome()`.
+`goTo(el, { then, dwellMs })`, `portalTo(id, opts)`, `goHome()`.
+
+Cue sheet example for a dragon host:
+
+```tsx
+<CompanionHost
+  look="soot"
+  acts={{ click: 'menu+breatheFire', success: 'breatheFire' }}
+  …
+/>
+```
+
+Or keep `click: 'menu+react'` so `react()` randomly picks from the species
+catalog (dragon includes `breatheFire` and `roar`; cobra includes `hiss` and
+`strike`). Any one-shot act can sit in a react catalog; it plays as that act.
+
+### Species cues and `signature`
+
+Some species bring their own cue-sheet defaults. They sit between the kit
+defaults and your `acts` prop, so your config always wins:
+
+| Species | Cues |
+|---|---|
+| Dragon | success → `roar` |
+| Peacock | success → `fan` |
+| Eagle | success → `screech` |
+| Penguin | success → `happyFlap` |
+| Cobra | error → `strike` |
+| Bob | success → `thumbsUp`, error → `shrug`, busy → `work` |
+| Lawyer hat | error → `gavel`, select → `objection` |
+
+`mergeCompanionActs(acts, species.cues)` does the merge. To give every avatar
+one line, use `signature`: `acts={{ success: 'signature' }}` makes the peacock
+fan, the dragon breathe fire and the lawyer slam the gavel.
 
 ## Menus
 

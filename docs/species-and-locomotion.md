@@ -1,7 +1,7 @@
 # Species & locomotion
 
-The kit started with two birds that fly. It now has ten avatars ("species") and
-seven ways to move between perches. Hosts pick a look; the look decides the
+The kit started with two birds that fly. It now has nineteen avatars ("species")
+and fifteen ways to move between perches. Hosts pick a look; the look decides the
 species, and the species decides how it moves, idles and reacts to a click.
 
 ## Why
@@ -13,12 +13,21 @@ needed a different way to travel, not just new art.
 
 ## Avatars
 
-| Species | Looks | Locomotion | Idle | Click |
+| Species | Looks | Locomotion | Idle | Click / trait |
 |---|---|---|---|---|
 | Parrot | Leaf, Midnight | fly | blink, tilt, look-around, wing fidget, flick, ruffle, hop | startle / wave / flap |
 | Owlet | Night, Lapis, Lamp | fly | same as parrot | startle / wave / flap |
 | Raven | Ink, Frost | fly | blink, head tilt, wing fidget, tail flick, hop | startle / flap |
+| Eagle | Bald, Copper | fly | blink, tilt, wing fidget, look-around, hop | screech / startle / flap |
+| Peacock | Plume, Sapphire | fly | blink, tilt, wing fidget, flick, hop | fan / flap / startle |
 | Hummingbird | Emerald, Amethyst | hover | blink, tail flick, wing fidget, hop | startle / flap |
+| Butterfly | Monarch, Azure | flutter | blink, wing fidget, bask, sway, hop | flap / startle |
+| Penguin | Tuxedo, Iceberg | walk | blink, wobble, tilt, hop | happyFlap / bounce / wave |
+| Dragon | Soot, Crimson | heavy | blink, wing fidget, glow pulse, smoke puffs, tilt, hop | **breatheFire** / roar / glow / flap |
+| Cobra | Olive, Sand | crawl | blink, sway, lean, flick | **hiss** / strike / startle |
+| Bob | Ash, Field | walk | blink, tilt, lean, coffee sip, hop | wave / thumbsUp / bounce |
+| Assassin | Shroud, Veil | vanish | blink, lean, look-around, scarf, hop | startle / spin |
+| Lawyer hat | Brief, Gavel | wind | blink, brim twitch, tilt, lean, spectacles | gavel / objection / brim |
 | Guru | Saffron, Dusk | levitate | blink, halo pulse, sway, hop | spin / glow |
 | Lantern | Ember, Jade | levitate | blink, glow pulse, sway (tassel always sways) | glow / bounce |
 | Wind hat | Tweed, Moss | wind | blink, brim twitch, lean, hop | brim flutter / startle |
@@ -26,8 +35,74 @@ needed a different way to travel, not just new art.
 | Spider | Plum, Mint | rappel | blink, leg tap, hop | bounce / startle |
 | Dice | Ivory, Onyx | roll | wobble, hop | re-roll (new face) |
 
-Guru, lantern, spider and dice are **upright**: front-facing art that never
-mirrors to face the direction of travel.
+Guru, lantern, spider, dice, cobra, bob, assassin and penguin are **upright**:
+front-facing art that never mirrors to face the direction of travel.
+
+## Traits
+
+Each newer avatar has its own traits. Species carry them as data:
+`traits` (for docs and pickers), `signature` (the `signature` act), `cues`
+(cue-sheet defaults, see [acts-and-menus.md](acts-and-menus.md)), `tripRules`
+(another locomotion for some trips) and idle habits in `idle`.
+
+| Avatar | Traits |
+|---|---|
+| Dragon | **heavy** flight (slow, deep wingbeats), `breatheFire` from the snout, `roar`, nostril smoke puffs (idle `cp-smoke`), chest embers while `pace` / `work` |
+| Peacock | `fan` display (signature), **strut** on trips up to 320 px |
+| Eagle | **soar** on trips of 360 px or more: a high gliding arc, then a swoop (wings tuck in the `dive` phase); `screech` |
+| Butterfly | **flutter** path (zig-zag wander), bask (idle `cp-bask`: wings open and close) |
+| Penguin | belly **slide** on flat trips (120 px or more, rise 60 px or less), waddle while trotting, `happyFlap` |
+| Cobra | `hiss`, `strike`, charmer sway while listening |
+| Bob | `thumbsUp`, `shrug`, `work` (types on a laptop), coffee sip (idle `cp-sip`), wave |
+| Assassin | **vanish**: smoke, gone while crossing, smoke at the perch; scarf streams (idle `cp-scarf`, pacing) |
+| Lawyer hat | `gavel`, `objection`, adjusts spectacles (idle `cp-specs`) |
+
+`locomotionFor(species, from, to)` picks the trip's locomotion from the rules.
+During a trip the companion carries `data-trip` (the locomotion in use). Ground
+trips (walk, crawl, strut, slide, vanish) set `data-pose="walking"`: the perched
+art and its shadow stay up and the rest-pose transition is off.
+
+### Trait poses
+
+A trip can switch the rig to a whole other body. The sample's `pose` becomes
+`data-trait-pose` on the companion, and CSS shows `.cp-pose-<name>` in place of
+`.cp-pose-base` (today: the penguin's belly slide). Act-only trait art (the
+peacock fan, bob's laptop and thumb, the gavel) is shown by the act's class.
+
+## Picker groups
+
+Species belong to a `group` (`birds`, `creatures`, `characters`, `objects`;
+`SPECIES_GROUPS`). `groupSpecies(ids)` splits a list in that order, and both the
+menu's avatar view and `CompanionSettingsSection` show group headings when more
+than one group is present. Override the headings with
+`labels.avatarGroups` (menu) or `labels.speciesGroups` (settings).
+`COMPANION_SPECIES_IDS` is now in group order.
+
+## Size
+
+Species can draw bigger than the default 64×77 px companion. `size` on the
+species (`speciesSize(id)`) is set by `CompanionHost` as `--cp-size` on the
+companion button, and the box, halo and art scale with it. The engine anchors the
+feet from the rendered box, so a bigger avatar still lands on its perch. Only the
+dragon sets one today (**1.6×**, about 102×123 px). `CompanionHost` also takes
+a `size` prop that multiplies every species' size (e.g. `size={0.8}`).
+
+When the companion is settled on an on-screen perch, the engine nudges its box
+at least 4 px inside the left, right and top edges of the viewport, so a big
+avatar on a corner perch is never clipped. Trips, pacing and perches scrolled
+off screen are left alone, and `anchor().feet` stays the perch point. After a
+host `size` change, `CompanionHost` calls `engine.refresh()` to re-anchor.
+
+## Poses
+
+The peacock, eagle, butterfly and dragon have a perched and a flying pose like the
+parrot and owl (`cp-perched` / `cp-flying`, picked by `data-pose`). The butterfly
+rests side-on with its wings closed and opens to a front view in flight. The
+other newer rigs (penguin, cobra, bob, assassin, lawyer hat) use one pose.
+
+Dragon `breatheFire` and cobra `hiss` are both **one-shot acts** (cue sheet /
+`play`) and **react catalog** entries (random `react()` / click). Same CSS class
+either way (`cp-act-breatheFire` / `cp-act-hiss`).
 
 ## Locomotion (core `planTrip`)
 
@@ -43,6 +118,14 @@ with the live landing point, like the original flight.
 | `glide` | Thrown up, stalls with a wobble near the peak, nose-dives in | `throw`, `stall`, `dive`, `flare` |
 | `rappel` | Down: crawl along the high rail, then drop on a thread with a little bungee. Up: climb the thread, then crawl | `crawl`, `drop`, `climb` |
 | `roll` | 2–4 bouncing hops; each hop is a half-turn tumble, so it lands square | `hop` |
+| `walk` | Ground trot with alternating low steps and taller jumps (bob, penguin) | `trot`, `jump`, `hop` |
+| `crawl` | Ground slither with a lateral sine wave (cobra) | `slither`, `coil` |
+| `heavy` | The original flight, 35% slower, with deep bobbing wingbeats (dragon) | `flap`, `glide`, `flare` |
+| `soar` | A few flaps up into a high arc, a long glide, then a swoop and a flare (eagle, long trips) | `flap`, `glide`, `dive`, `flare` |
+| `flutter` | Lifted zig-zag wander with quick bobbing (butterfly) | `flutter` |
+| `vanish` | Stays put in smoke, crosses unseen, reappears on the perch (assassin) | `vanish`, `gone`, `appear` |
+| `strut` | Many low steps with a head-bob, no jumps (peacock, short trips) | `strut` |
+| `slide` | Hop onto the belly, slide and slow down, hop up (penguin, flat trips) | `hop`, `slide` |
 
 Near-vertical trips (the usual home ↔ top pair) bulge into the page, as flight
 always did.
@@ -76,19 +159,27 @@ the spider hangs from; the engine turns it into `--cp-thread` (viewBox units).
 
 ## Art & CSS hooks
 
-New rigs live in `packages/react/src/rigs/`, one file per species, drawn in a
-small sketch frame and placed so their contact point lands on the kit feet
-(52, 88). They animate through fill-box hooks, not the parrot's view-box pivots:
+New rigs live in `packages/react/src/rigs/`, one file per species. The older
+ones are drawn in a small sketch frame (`SketchFrame`) placed so their contact
+point lands on the kit feet (52, 88); the peacock, eagle, butterfly, penguin,
+cobra, bob, dragon, assassin and lawyer hat are drawn straight in the kit's
+100×120 frame. They animate through fill-box hooks, not the parrot's view-box pivots:
 
 `cp-x-art` (whole body), `cp-x-breathe`, `cp-x-float` (levitating bob),
 `cp-x-shadow` (ground shadow, hidden in flight), `cp-x-eyes` (blink),
 `cp-x-head`, `cp-x-glow`, `cp-x-halo`, `cp-x-brim`, `cp-x-wing`, `cp-x-tail`,
-`cp-x-legs`, `cp-x-tassel`, plus `cp-thread` (spider) and `cp-face-1…6` (dice).
+`cp-x-legs`, `cp-x-tassel`, `cp-x-hood`, `cp-x-tongue`, `cp-x-hood-wide`
+(cobra's flared hood, shown while hissing), `cp-x-fire` (dragon's own snout
+fire; the shared `cp-fx-fire` plume is hidden for the dragon), `cp-x-arm` (bob's
+waving arm, also used by `cheer` and `point`), `cp-x-wing-l` / `cp-x-wing-r`
+(butterfly wings hinged on the body), plus `cp-thread` (spider)
+and `cp-face-1…6` (dice).
 
 New tokens on top of the shared ones: `--cp-skin`, `--cp-hair`, `--cp-trim`,
-`--cp-glow`, `--cp-eye`, `--cp-pupil`, `--cp-face`, `--cp-pip`, `--cp-silk`.
+`--cp-glow`, `--cp-eye`, `--cp-pupil`, `--cp-face`, `--cp-pip`, `--cp-silk`,
+`--cp-tongue`. Stroke paints `cp-s-belly` and `cp-s-tongue` join the `cp-s-*` set.
 
-## Not in this change
+## Portals
 
-Cat (walk), orb, teapot, balloon and the other candidates from the bestiary were
-not picked; a `walk` mode would slot into `planTrip` the same way.
+See [portals.md](portals.md) — client-registered travel anchors, separate from
+perches.

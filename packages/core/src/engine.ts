@@ -5,7 +5,7 @@
  */
 
 import { CROUCH_MS, clamp, LAND_MS, nextFacing, type Point } from './flight.js';
-import { type CompanionAct, isLoopAct, type LoopAct, ONE_SHOT_ACT_MS, ONE_SHOT_ACTS } from './acts.js';
+import { type CompanionAct, isLoopAct, type LoopAct, ONE_SHOT_ACT_MS, ONE_SHOT_ACTS, type OneShotAct } from './acts.js';
 import { planTrip, samplePace } from './locomotion.js';
 import {
   buildPerchRegistry,
@@ -20,11 +20,23 @@ import {
   type PerchRegistry,
 } from './perches.js';
 import {
+  buildPortalRegistry,
+  getPortal,
+  PORTAL_ENTER_MS,
+  PORTAL_EXIT_MS,
+  type CompanionPortalDef,
+  type PortalId,
+  type PortalRegistry,
+} from './portals.js';
+import {
   type ClickReaction,
   COMPANION_SPECIES,
   type CompanionSpecies,
   getSpecies,
+  type Locomotion,
+  locomotionFor,
   pickIdle,
+  signatureFor,
   type SpeciesId,
 } from './species.js';
 import { COMPANION_FEET, COMPANION_VIEWBOX, type CompanionCorner, type CompanionMotion } from './types.js';
@@ -57,6 +69,9 @@ type Options = {
   motion: CompanionMotion;
   /** Override / extend kit perch definitions (ids must match `elements.perches`). */
   perchDefs?: CompanionPerchDef[];
+  /** Named portal anchors for `portalTo` (optional). */
+  portalDefs?: CompanionPortalDef[];
+  portalElements?: Record<PortalId, HTMLElement | null | undefined>;
   /** Avatar species: picks locomotion, idle and click catalogues. Default `parrot`. */
   species?: SpeciesId;
   /** Called after the bird lands or is re-placed, so a menu can follow it. */
@@ -68,7 +83,13 @@ const IDLE_CLASSES = [
   ...new Set(Object.values(COMPANION_SPECIES).flatMap((sp) => sp.idle.map((p) => p.cls))),
 ];
 
-const REACT_MS: Record<ClickReaction, number> = {
+/** Ground locomotions keep the perched art (data-pose `walking`) and its shadow. */
+const GROUND: ReadonlySet<Locomotion> = new Set(['walk', 'crawl', 'strut', 'slide', 'vanish']);
+
+/** Reactions with their own classes; any other reaction is a one-shot act. */
+type ClassReaction = 'startle' | 'wave' | 'flap' | 'spin' | 'glow' | 'brim' | 'bounce' | 'reroll' | 'unfold' | 'breatheFire' | 'hiss';
+
+const REACT_MS: Record<ClassReaction, number> = {
   startle: 420,
   wave: 700,
   flap: 560,
@@ -78,9 +99,12 @@ const REACT_MS: Record<ClickReaction, number> = {
   bounce: 640,
   reroll: 620,
   unfold: 700,
+  // Trait acts share durations with ONE_SHOT_ACT_MS.
+  breatheFire: ONE_SHOT_ACT_MS.breatheFire,
+  hiss: ONE_SHOT_ACT_MS.hiss,
 };
 
-const REACT_CLASS: Record<ClickReaction, string> = {
+const REACT_CLASS: Record<ClassReaction, string> = {
   startle: 'cp-startle',
   wave: 'cp-wave',
   flap: 'cp-flap-react',
@@ -90,6 +114,9 @@ const REACT_CLASS: Record<ClickReaction, string> = {
   bounce: 'cp-bounce',
   reroll: 'cp-reroll',
   unfold: 'cp-unfold',
+  // Same classes as play('breatheFire' | 'hiss') so cue sheet and react share CSS.
+  breatheFire: 'cp-act-breatheFire',
+  hiss: 'cp-act-hiss',
 };
 
 const REACT_CLASSES = Object.values(REACT_CLASS);
@@ -102,6 +129,9 @@ const ACT_CLASSES = ONE_SHOT_ACTS.map((a) => `cp-act-${a}`);
 export const VISIT_PERCH_ID = '__visit';
 
 const SETTLE_MS = 300;
+
+/** Minimum gap between the companion box and the viewport's left, right and top edges. */
+const EDGE_PX = 4;
 
 function normalizeElements(els: EngineElements): {
   bird: HTMLElement;
@@ -130,6 +160,7 @@ export class CompanionEngine {
   private bird: HTMLElement;
   private rig: SVGGElement;
   private registry: PerchRegistry;
+  private portals: PortalRegistry;
   private corner: CompanionCorner;
   private motion: CompanionMotion;
   private species: CompanionSpecies;
@@ -162,6 +193,7 @@ export class CompanionEngine {
       opts.perchDefs?.length ? opts.perchDefs : createDefaultPerchDefs(),
       normalized.elements,
     );
+    this.portals = buildPortalRegistry(opts.portalDefs ?? [], opts.portalElements ?? {});
     this.at = this.registry.homeId;
     this.corner = opts.corner;
     this.motion = opts.motion;
@@ -221,6 +253,11 @@ export class CompanionEngine {
     this.land(this.at);
   }
 
+  /** Re-anchor the feet after the companion's box changes size (e.g. the host `size` prop). */
+  refresh(): void {
+    this.snap();
+  }
+
   currentSpecies(): SpeciesId {
     return this.species.id;
   }
@@ -234,6 +271,15 @@ export class CompanionEngine {
     this.registry = next;
     if (!next.byId[this.at]) this.land(next.homeId);
     else this.snap();
+  }
+
+  /** Replace the portal registry (host-registered travel anchors). */
+  setPortals(defs: CompanionPortalDef[], elements: Record<PortalId, HTMLElement | null | undefined>) {
+    this.portals = buildPortalRegistry(defs, elements);
+  }
+
+  portalIds(): PortalId[] {
+    return [...this.portals.ids];
   }
 
   /** Menu open: stop wandering; a bird in the air lands where it was going. */
@@ -264,10 +310,21 @@ export class CompanionEngine {
     const hadLoop = this.stopLoop(true);
     const options = this.species.reactions;
     const pick: ClickReaction = kind ?? options[Math.floor(Math.random() * options.length)] ?? 'startle';
+    if (!(pick in REACT_CLASS)) {
+      // An act in the react catalog (fan, gavel, strike, …): play it as that act,
+      // and only resume wandering once it has finished.
+      this.play(pick as OneShotAct);
+      if (hadLoop) {
+        this.later(() => {
+          if (!this.paused && !this.flying && !this.loopAct) this.scheduleAmbient();
+        }, ONE_SHOT_ACT_MS[pick as OneShotAct]);
+      }
+      return;
+    }
     this.clearLifeClasses();
     this.reacting = true;
-    const cls = REACT_CLASS[pick];
-    const ms = REACT_MS[pick];
+    const cls = REACT_CLASS[pick as ClassReaction];
+    const ms = REACT_MS[pick as ClassReaction];
     this.pulse(cls, ms);
     if (pick === 'reroll') this.later(() => this.rollFace(), ms / 2);
     this.later(() => {
@@ -286,6 +343,7 @@ export class CompanionEngine {
    */
   play(act: CompanionAct): void {
     if (this.destroyed || this.motion === 'still') return;
+    if (act === 'signature') act = signatureFor(this.species.id);
     if (isLoopAct(act)) {
       if (this.flying) this.pendingLoop = act;
       else this.startLoop(act);
@@ -341,6 +399,50 @@ export class CompanionEngine {
     if (this.at === VISIT_PERCH_ID && !this.flying && opts.then) this.play(opts.then);
   }
 
+  /**
+   * Open a registered portal and travel to its element: enter swirl → travel
+   * (or snap when still / reduced-motion) → exit swirl. Then optional `then`
+   * act and home after `dwellMs` like `goTo`.
+   */
+  async portalTo(id: PortalId, opts: { then?: CompanionAct; dwellMs?: number } = {}): Promise<void> {
+    if (this.destroyed) return;
+    const portal = getPortal(this.portals, id);
+    if (!portal) return;
+    const reduced =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const snap = this.motion === 'still' || reduced;
+
+    this.stopLoop(true);
+    this.clearLifeClasses();
+    if (!snap) {
+      this.bird.classList.add('cp-portal-enter');
+      await this.wait(PORTAL_ENTER_MS);
+      this.bird.classList.remove('cp-portal-enter');
+      if (this.destroyed) return;
+    }
+
+    this.visitDwell = opts.dwellMs ?? 5000;
+    this.registry.byId[VISIT_PERCH_ID] = {
+      id: VISIT_PERCH_ID,
+      home: false,
+      ephemeral: false,
+      restMs: { min: this.visitDwell, max: this.visitDwell },
+      element: portal.element,
+    };
+
+    if (snap) {
+      this.land(VISIT_PERCH_ID);
+    } else {
+      await this.travel(VISIT_PERCH_ID);
+      if (this.destroyed) return;
+      this.bird.classList.add('cp-portal-exit');
+      await this.wait(PORTAL_EXIT_MS);
+      this.bird.classList.remove('cp-portal-exit');
+    }
+
+    if (this.at === VISIT_PERCH_ID && !this.flying && opts.then) this.play(opts.then);
+  }
+
   /** Head back to the home perch (e.g. after `goTo`). */
   async goHome(): Promise<void> {
     await this.flyTo(this.registry.homeId);
@@ -380,17 +482,23 @@ export class CompanionEngine {
     this.at = name;
     setPerchShown(this.registry, name);
     this.clearLifeClasses();
-    bird.classList.remove('cp-land');
+    bird.classList.remove('cp-land', 'cp-flapping', 'cp-gliding', 'cp-flaring');
+    // A superseded trip leaves its phase / pose behind; clear them for the crouch.
+    delete bird.dataset.phase;
+    delete bird.dataset.trip;
+    delete bird.dataset.traitPose;
     bird.classList.add('cp-crouch');
     await this.wait(CROUCH_MS);
     if (token !== this.token) return;
     bird.classList.remove('cp-crouch');
-    bird.dataset.pose = 'flying';
+    const from = { ...this.pos };
+    const locomotion = locomotionFor(this.species, from, this.perchPoint(name));
+    bird.dataset.pose = GROUND.has(locomotion) ? 'walking' : 'flying';
+    bird.dataset.trip = locomotion;
     // Hide ephemeral markers for perches we're leaving; keep destination shown.
     setPerchShown(this.registry, name);
 
-    const from = { ...this.pos };
-    const plan = planTrip(this.species.locomotion, from, this.perchPoint(name), this.corner === 'bl' ? 1 : -1);
+    const plan = planTrip(locomotion, from, this.perchPoint(name), this.corner === 'bl' ? 1 : -1);
     const upright = !!this.species.upright;
     const t0 = performance.now();
     let last = t0;
@@ -407,6 +515,8 @@ export class CompanionEngine {
         bird.classList.toggle('cp-gliding', s.phase === 'glide');
         bird.classList.toggle('cp-flaring', s.phase === 'flare');
         bird.dataset.phase = s.phase;
+        if (s.pose) bird.dataset.traitPose = s.pose;
+        else delete bird.dataset.traitPose;
         // Spin is a world rotation, so it sits outside the mirror (continuous as
         // the facing eases through 0); wrapped so a cut-short trip never unwinds.
         const spin = wrapDegrees(s.spin);
@@ -534,25 +644,41 @@ export class CompanionEngine {
     return { x: r.left + r.width / 2, y: r.top + 1 };
   }
 
-  private place(x: number, y: number) {
+  /**
+   * Move the box so its feet land on (x, y). `rest`: settled on a perch, so a box
+   * that would overflow the left/right/top edge (big avatars at a corner) is
+   * nudged inside. Trips and pacing are never clamped, nor is a perch that has
+   * scrolled off screen. `pos` stays the logical feet point either way.
+   */
+  private place(x: number, y: number, rest = false) {
     const { bird } = this;
     const w = bird.offsetWidth;
     const h = bird.offsetHeight;
     const ax = (COMPANION_FEET.x / COMPANION_VIEWBOX.w) * w;
     const ay = (COMPANION_FEET.y / COMPANION_VIEWBOX.h) * h;
     this.pos = { x, y };
-    bird.style.transform = `translate(${(x - ax).toFixed(1)}px, ${(y - ay).toFixed(1)}px)`;
+    let left = x - ax;
+    let top = y - ay;
+    const onScreen = typeof window !== 'undefined' && y >= 0 && y <= window.innerHeight;
+    if (rest && onScreen) {
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      left = clamp(left, EDGE_PX, Math.max(EDGE_PX, vw - w - EDGE_PX));
+      top = Math.max(EDGE_PX, top);
+    }
+    bird.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
   }
 
   private face(f: number) {
     this.flip = f;
+    // Effects outside the rig (roar arcs, gavel bang) mirror on this.
+    this.bird.dataset.facing = f < 0 ? 'right' : 'left';
     this.rig.style.transform = `scale(${f}, 1)`;
   }
 
   private snap = () => {
     if (this.flying || this.destroyed || this.loopAct === 'pace') return;
     const p = this.perchPoint(this.at);
-    this.place(p.x, p.y);
+    this.place(p.x, p.y, true);
     this.onSettle?.(this.anchor());
   };
 
@@ -571,6 +697,8 @@ export class CompanionEngine {
     bird.classList.remove(...TRIP_CLASSES);
     bird.dataset.pose = 'perched';
     delete bird.dataset.phase;
+    delete bird.dataset.trip;
+    delete bird.dataset.traitPose;
     this.setThread(null, 0);
     if (animate && this.species.locomotion === 'roll') this.rollFace();
     this.flying = false;

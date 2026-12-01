@@ -50,6 +50,7 @@ type CompanionPerch = CompanionPerchDef & { element: HTMLElement };
 - No `perches` prop → identical DOM/CSS as today (`cp-perch-home` / `cp-perch-top`).
 - Overrides: same id replaces kit-rendered element; unknown ids are client targets (no kit rail chrome unless they style it).
 - Engine built from merged registry after layout.
+- Multi-host cast: pass `defaultPerches={false}` and supply your own home (and visits) with `target`s so secondary hosts do not stack kit corner rails. Give each host its own `prefsStore` key and (unless you intentionally share one) no wrapping `CompanionProvider`, so each keeps its own controller. Optional `className` layers size / z-index on `.cp-companion`. See [multi-host-cast.md](multi-host-cast.md).
 
 ## Idle (perched)
 

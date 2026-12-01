@@ -27,12 +27,21 @@ export {
   COMPANION_SPECIES_IDS,
   defaultLookFor,
   getSpecies,
+  speciesSize,
+  signatureFor,
+  locomotionFor,
+  SPECIES_GROUPS,
+  groupSpecies,
   isCompanionLook,
   pickIdle,
   speciesForLook,
   type CompanionSpecies,
   type IdlePulse,
   type Locomotion,
+  type SpeciesGroup,
+  type SpeciesTrait,
+  type TraitKind,
+  type TripRule,
   type SpeciesId,
 } from './species.js';
 
@@ -74,6 +83,17 @@ export {
   type CompanionTarget,
   type WhileBusyOptions,
 } from './controller.js';
+
+export {
+  buildPortalRegistry,
+  getPortal,
+  PORTAL_ENTER_MS,
+  PORTAL_EXIT_MS,
+  type CompanionPortal,
+  type CompanionPortalDef,
+  type PortalId,
+  type PortalRegistry,
+} from './portals.js';
 
 export {
   createCompanionCueBus,

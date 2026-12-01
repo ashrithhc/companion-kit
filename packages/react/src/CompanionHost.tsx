@@ -11,6 +11,7 @@ import {
   type CompanionLook,
   type CompanionMotion,
   type CompanionPerchDef,
+  type CompanionPortalDef,
   type CompanionPrefs,
   type CompanionPrefsStore,
   createCompanionController,
@@ -26,11 +27,13 @@ import {
   mergePerchDefs,
   ONE_SHOT_ACT_MS,
   type PerchId,
+  type PortalId,
   resolveCue,
   type SpeciesId,
+  signatureFor,
   speciesForLook,
 } from '@ashrithhc/companion-core';
-import { type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type ActionProvider,
@@ -64,6 +67,15 @@ export type CompanionPerchTarget = HTMLElement | RefObject<Element | null> | str
 export type CompanionHostPerch = Omit<CompanionPerchDef, 'id'> & {
   id: PerchId;
   target?: CompanionPerchTarget;
+};
+
+/**
+ * Host portal registration (travel anchors, distinct from rest perches).
+ * Web host decides where portals may open; companion travels via `portalTo(id)`.
+ */
+export type CompanionHostPortal = Omit<CompanionPortalDef, 'id'> & {
+  id: PortalId;
+  target: CompanionPerchTarget;
 };
 
 /** Kit controls at the foot of the menu. */
@@ -101,6 +113,25 @@ export type CompanionHostProps = {
    * rails unless you replace them with the same ids. See docs/perches-and-idle-motion.md.
    */
   perches?: CompanionHostPerch[];
+  /**
+   * When false, only `perches` you pass are registered — no kit `home`/`top`
+   * corner rails. Use this for secondary hosts in a multi-avatar cast so they
+   * don't stack on the same fixed corners. You must supply a home with `target`.
+   * Default true.
+   */
+  defaultPerches?: boolean;
+  /**
+   * Named portal anchors for travel actions (`controller.portalTo(id)`).
+   * Distinct from perches — not used for ambient wandering. See docs/portals.md.
+   */
+  portals?: CompanionHostPortal[];
+  /** Extra class on the companion button (layering / size for multi-host casts). */
+  className?: string;
+  /**
+   * Draw-size multiplier on top of the species' own size (dragon is 1.6).
+   * `0.8` makes every avatar a little smaller; default 1.
+   */
+  size?: number;
   /** Navigate when a menu item has href and no onSelect. */
   onNavigate?: (href: string) => void;
   /**
@@ -251,6 +282,9 @@ export function CompanionHost({
   look: lookProp,
   prefsStore = defaultCompanionPrefsStore,
   perches: perchesProp,
+  defaultPerches = true,
+  portals: portalsProp,
+  className,
   onNavigate,
   renderLink = defaultRenderLink,
   menuLabel,
@@ -260,6 +294,7 @@ export function CompanionHost({
   onCueDismiss,
   cueDismissLabel = 'Dismiss',
   acts: actsProp,
+  size: sizeProp,
   controller: controllerProp,
   pathname = null,
   menuContext,
@@ -283,6 +318,8 @@ export function CompanionHost({
   const openRef = useRef(false);
   const perchesPropRef = useRef(perchesProp);
   perchesPropRef.current = perchesProp;
+  const portalsPropRef = useRef(portalsProp);
+  portalsPropRef.current = portalsProp;
   const [prefs, setPrefs] = useState<CompanionPrefs | null>(null);
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
@@ -301,8 +338,10 @@ export function CompanionHost({
   );
   const controller = controllerProp ?? context?.controller ?? internal.controller;
   const registry = context?.registry ?? internal.registry;
-  const actsRef = useRef(mergeCompanionActs(actsProp));
-  actsRef.current = mergeCompanionActs(actsProp);
+  // Kit defaults < the species' own cues (bob types while busy) < host config.
+  const speciesCues = speciesForLook(lookProp ?? prefs?.look ?? COMPANION_LOOK_DEFAULT).cues;
+  const actsRef = useRef(mergeCompanionActs(actsProp, speciesCues));
+  actsRef.current = mergeCompanionActs(actsProp, speciesCues);
   const providersRef = useRef({ getMenuItems, actionProvider, menuContext });
   providersRef.current = { getMenuItems, actionProvider, menuContext };
   /** Wait before resuming a busy loop after the menu closes (lets a select act finish). */
@@ -317,12 +356,20 @@ export function CompanionHost({
       restMs,
       ephemeral,
     }));
-    return mergePerchDefs(extras, createDefaultPerchDefs());
-  }, [perchesProp]);
+    return mergePerchDefs(extras, defaultPerches ? createDefaultPerchDefs() : []);
+  }, [perchesProp, defaultPerches]);
 
-  /** Kit still paints home/top unless the host supplies a target for that id. */
-  const kitRendersHome = !perchesProp?.some((p) => p.id === DEFAULT_HOME_PERCH_ID && p.target != null);
-  const kitRendersTop = !perchesProp?.some((p) => p.id === DEFAULT_TOP_PERCH_ID && p.target != null);
+  const portalDefs = useMemo(
+    (): CompanionPortalDef[] =>
+      (portalsProp ?? []).map(({ id, pair, enabled }) => ({ id, pair, enabled })),
+    [portalsProp],
+  );
+
+  /** Kit paints home/top only when defaults are on and the host did not supply a target. */
+  const kitRendersHome =
+    defaultPerches && !perchesProp?.some((p) => p.id === DEFAULT_HOME_PERCH_ID && p.target != null);
+  const kitRendersTop =
+    defaultPerches && !perchesProp?.some((p) => p.id === DEFAULT_TOP_PERCH_ID && p.target != null);
 
   const recentKey = `${prefsStore.key}.recent`;
   const quietKey = `${prefsStore.key}.quietUntil`;
@@ -346,7 +393,11 @@ export function CompanionHost({
   const motion: CompanionMotion = reducedMotion || quiet ? 'still' : (prefs?.motion ?? 'lively');
   const corner = prefs?.corner ?? 'br';
   const look: CompanionLook = lookProp ?? prefs?.look ?? COMPANION_LOOK_DEFAULT;
-  const species = speciesForLook(look).id;
+  const speciesInfo = speciesForLook(look);
+  const species = speciesInfo.id;
+  /** Bigger species (dragon) grow the companion box; the engine anchors feet from it. */
+  const drawSize = (speciesInfo.size ?? 1) * (sizeProp ?? 1);
+  const sizeStyle = drawSize !== 1 ? ({ '--cp-size': drawSize } as CSSProperties) : undefined;
   const speciesRef = useRef(species);
   speciesRef.current = species;
   const motionRef = useRef(motion);
@@ -383,6 +434,15 @@ export function CompanionHost({
     return elements;
   }, [kitRendersHome, kitRendersTop]);
 
+  const collectPortalElements = useCallback((): Record<PortalId, HTMLElement> => {
+    const elements: Record<PortalId, HTMLElement> = {};
+    for (const p of portalsPropRef.current ?? []) {
+      const el = resolvePerchTarget(p.target);
+      if (el) elements[p.id] = el;
+    }
+    return elements;
+  }, []);
+
   useLayoutEffect(() => {
     if (!shown) return;
     const bird = birdRef.current;
@@ -397,6 +457,8 @@ export function CompanionHost({
         corner: cornerRef.current,
         motion: motionRef.current,
         perchDefs,
+        portalDefs,
+        portalElements: collectPortalElements(),
         species: speciesRef.current,
         onSettle: (a) => placeMenu(a),
       },
@@ -406,7 +468,7 @@ export function CompanionHost({
       engine.destroy();
       engineRef.current = null;
     };
-  }, [shown, placeMenu, perchDefs, collectPerchElements]);
+  }, [shown, placeMenu, perchDefs, portalDefs, collectPerchElements, collectPortalElements]);
 
   useEffect(() => {
     engineRef.current?.setMotion(motion);
@@ -416,9 +478,14 @@ export function CompanionHost({
     engineRef.current?.setCorner(corner);
   }, [corner]);
 
-  useEffect(() => {
+  // Layout effects: re-anchor before paint, so a resized box never shows off its perch.
+  useLayoutEffect(() => {
     engineRef.current?.setSpecies(species);
   }, [species]);
+
+  useLayoutEffect(() => {
+    engineRef.current?.refresh();
+  }, [drawSize]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -426,7 +493,13 @@ export function CompanionHost({
     engine.setPerches(perchDefs, collectPerchElements());
   }, [perchDefs, collectPerchElements, shown]);
 
-  // Controller commands (useCompanion / whileBusy / goTo …).
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || !shown) return;
+    engine.setPortals(portalDefs, collectPortalElements());
+  }, [portalDefs, collectPortalElements, shown]);
+
+  // Controller commands (useCompanion / whileBusy / goTo / portalTo …).
   useEffect(
     () =>
       controller.subscribe((cmd) => {
@@ -460,6 +533,10 @@ export function CompanionHost({
             }
             break;
           }
+          case 'portalTo':
+            setOpen(false);
+            void engine.portalTo(cmd.id, { then: cmd.then, dwellMs: cmd.dwellMs });
+            break;
           case 'home':
             void engine.goHome();
             break;
@@ -622,7 +699,9 @@ export function CompanionHost({
     remember(item);
     const cue = (item.act ?? actsRef.current.select) as ActCue;
     const { act } = resolveCue(cue);
-    busyDelayRef.current = act && act !== 'react' && !isLoopAct(act) ? ONE_SHOT_ACT_MS[act] : 0;
+    // `signature` plays the species' own act, which has its own length.
+    const played = act === 'signature' ? signatureFor(species) : act;
+    busyDelayRef.current = played && played !== 'react' && !isLoopAct(played) ? ONE_SHOT_ACT_MS[played] : 0;
     perform(cue);
     if (item.onSelect) {
       item.onSelect();
@@ -739,7 +818,8 @@ export function CompanionHost({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={aria}
-        className="cp-companion"
+        className={className ? `cp-companion ${className}` : 'cp-companion'}
+        style={sizeStyle}
         data-companion-dock=""
         onClick={() => {
           const { menu: opensMenu, act } = resolveCue(actsRef.current.click);

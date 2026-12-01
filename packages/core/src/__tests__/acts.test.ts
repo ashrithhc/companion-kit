@@ -53,12 +53,21 @@ describe('companion controller', () => {
     c.play('dance');
     c.emit('route');
     c.goTo('#x', { then: 'point' });
+    c.portalTo('dock', { then: 'breatheFire' });
     c.goHome();
     c.stop();
     assert.deepEqual(
       log.map((l) => l.type),
-      ['play', 'event', 'goTo', 'home', 'stop'],
+      ['play', 'event', 'goTo', 'portalTo', 'home', 'stop'],
     );
+    assert.deepEqual(log[3], { type: 'portalTo', id: 'dock', then: 'breatheFire', dwellMs: undefined });
+  });
+
+  it('accepts breatheFire and hiss as one-shot acts', () => {
+    assert.ok(ONE_SHOT_ACT_MS.breatheFire > 0);
+    assert.ok(ONE_SHOT_ACT_MS.hiss > 0);
+    assert.deepEqual(resolveCue('breatheFire'), { menu: false, act: 'breatheFire' });
+    assert.deepEqual(resolveCue('hiss'), { menu: false, act: 'hiss' });
   });
 
   it('whileBusy runs busy, then stop and success', async () => {
@@ -104,7 +113,7 @@ describe('companion controller', () => {
 });
 
 describe('pace', () => {
-  const ALL: Locomotion[] = ['fly', 'hover', 'levitate', 'wind', 'glide', 'rappel', 'roll'];
+  const ALL: Locomotion[] = ['fly', 'hover', 'levitate', 'wind', 'glide', 'rappel', 'roll', 'walk', 'crawl'];
   it('starts on the perch and eases in', () => {
     for (const m of ALL) {
       const s = samplePace(m, 0, 50);

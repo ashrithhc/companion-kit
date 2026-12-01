@@ -5,6 +5,7 @@
  */
 
 import type { CompanionAct, CompanionActEvent } from './acts.js';
+import type { PortalId } from './portals.js';
 
 export type CompanionTarget = Element | string;
 
@@ -13,6 +14,7 @@ export type CompanionCommand =
   | { type: 'stop' }
   | { type: 'event'; event: CompanionActEvent }
   | { type: 'goTo'; target: CompanionTarget; then?: CompanionAct; dwellMs?: number }
+  | { type: 'portalTo'; id: PortalId; then?: CompanionAct; dwellMs?: number }
   | { type: 'home' };
 
 export type WhileBusyOptions = {
@@ -33,6 +35,11 @@ export type CompanionController = {
   emit(event: CompanionActEvent): void;
   /** Travel to an element (or selector), optionally perform an act there, then return home. */
   goTo(target: CompanionTarget, opts?: { then?: CompanionAct; dwellMs?: number }): void;
+  /**
+   * Open a registered portal and travel to it (enter → travel → exit).
+   * Reduced-motion / still snaps. Unknown or disabled ids are no-ops.
+   */
+  portalTo(id: PortalId, opts?: { then?: CompanionAct; dwellMs?: number }): void;
   goHome(): void;
   /**
    * Run `work` with a busy loop, then the success or error act. Overlapping
@@ -60,6 +67,7 @@ export function createCompanionController(): CompanionController {
     stop: () => send({ type: 'stop' }),
     emit: (event) => send({ type: 'event', event }),
     goTo: (target, opts) => send({ type: 'goTo', target, then: opts?.then, dwellMs: opts?.dwellMs }),
+    portalTo: (id, opts) => send({ type: 'portalTo', id, then: opts?.then, dwellMs: opts?.dwellMs }),
     goHome: () => send({ type: 'home' }),
     isBusy: () => pending > 0,
     async whileBusy(work, opts) {

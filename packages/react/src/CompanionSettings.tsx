@@ -8,6 +8,8 @@ import {
   speciesForLook,
   type CompanionLook,
   type SpeciesId,
+  type SpeciesGroup,
+  groupSpecies,
   type CompanionPrefs,
   type CompanionPrefsStore,
   defaultCompanionPrefsStore,
@@ -34,6 +36,8 @@ export type CompanionSettingsLabels = {
   lookLegend?: string;
   /** Legend for the avatar picker (only shown when `species` is passed). */
   speciesLegend?: string;
+  /** Optional overrides for the avatar picker's group headings. */
+  speciesGroups?: Partial<Record<SpeciesGroup, string>>;
   /** Optional overrides for species labels by id. */
   speciesLabels?: Partial<Record<SpeciesId, string>>;
   /** Optional overrides for look labels by id. */
@@ -106,25 +110,32 @@ export function CompanionSettingsSection({
       {species?.length ? (
         <fieldset className="cp-settings-fieldset">
           <legend>{speciesLegend}</legend>
-          <div className="cp-settings-looks">
-            {species.map((id) => {
-              const selected = current.id === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={selected}
-                  className={`cp-settings-look${selected ? ' cp-settings-look-on' : ''}`}
-                  onClick={() => {
-                    if (!selected) prefsStore.set({ look: defaultLookFor(id) });
-                  }}
-                >
-                  <CompanionAvatar look={selected ? prefs.look : defaultLookFor(id)} size={40} />
-                  <span>{labels.speciesLabels?.[id] ?? COMPANION_SPECIES[id].label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {groupSpecies(species).map((g, _i, groups) => (
+            <div key={g.id} className="cp-settings-group">
+              {groups.length > 1 ? (
+                <p className="cp-settings-group-title">{labels.speciesGroups?.[g.id] ?? g.label}</p>
+              ) : null}
+              <div className="cp-settings-looks">
+                {g.ids.map((id) => {
+                  const selected = current.id === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={selected}
+                      className={`cp-settings-look${selected ? ' cp-settings-look-on' : ''}`}
+                      onClick={() => {
+                        if (!selected) prefsStore.set({ look: defaultLookFor(id) });
+                      }}
+                    >
+                      <CompanionAvatar look={selected ? prefs.look : defaultLookFor(id)} size={40} />
+                      <span>{labels.speciesLabels?.[id] ?? COMPANION_SPECIES[id].label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </fieldset>
       ) : null}
       <fieldset className="cp-settings-fieldset">

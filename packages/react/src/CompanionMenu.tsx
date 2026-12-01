@@ -1,7 +1,7 @@
 'use client';
 
-import type { BirdAnchor, CompanionCorner, CompanionLook, SpeciesId } from '@ashrithhc/companion-core';
-import { COMPANION_SPECIES, defaultLookFor } from '@ashrithhc/companion-core';
+import type { BirdAnchor, CompanionCorner, CompanionLook, SpeciesGroup, SpeciesId } from '@ashrithhc/companion-core';
+import { COMPANION_SPECIES, defaultLookFor, groupSpecies } from '@ashrithhc/companion-core';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -47,6 +47,8 @@ export type CompanionMenuLabels = {
   noMatches?: string;
   more?: string;
   back?: string;
+  /** Avatar picker group headings (Birds, Creatures, Characters, Objects). */
+  avatarGroups?: Partial<Record<SpeciesGroup, string>>;
 };
 
 const DEFAULT_LABELS: Required<CompanionMenuLabels> = {
@@ -59,6 +61,7 @@ const DEFAULT_LABELS: Required<CompanionMenuLabels> = {
   noMatches: 'No matches',
   more: 'More',
   back: 'Back',
+  avatarGroups: {},
 };
 
 export const MENU_WIDTH = 248;
@@ -222,6 +225,9 @@ export function CompanionMenu({
   ariaLabel?: string;
 }) {
   const labels = { ...DEFAULT_LABELS, ...labelsProp };
+  // Avatar picker: grouped, and keyboard order follows the grouped layout.
+  const avatarGroups = groupSpecies(avatarChoices);
+  const avatarOrder = avatarGroups.flatMap((g) => g.ids);
   const [view, setView] = useState<'main' | 'avatars' | 'list'>('main');
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -317,7 +323,7 @@ export function CompanionMenu({
 
   const avatarStart = actions.length;
   if (view === 'avatars') {
-    avatarChoices.forEach((sp) => actions.push({ key: `av-${sp}`, run: () => onPickAvatar(sp) }));
+    avatarOrder.forEach((sp) => actions.push({ key: `av-${sp}`, run: () => onPickAvatar(sp) }));
     actions.push({ key: 'av-back', run: () => setView('main') });
   }
 
@@ -428,26 +434,33 @@ export function CompanionMenu({
       {view === 'avatars' ? (
         <div id={id} role="menu" aria-label={ariaLabel}>
           <div className="cp-menu-avatars">
-            {avatarChoices.map((sp, i) => {
-              const idx = avatarStart + i;
-              const on = sp === species;
-              return (
-                <button
-                  key={sp}
-                  ref={setRef(idx)}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={on}
-                  tabIndex={active === idx ? 0 : -1}
-                  className={cls(idx)}
-                  onClick={() => onPickAvatar(sp)}
-                  onMouseEnter={() => hover(idx)}
-                >
-                  <CompanionAvatar look={on ? look : defaultLookFor(sp)} size={36} />
-                  <span>{COMPANION_SPECIES[sp].label}</span>
-                </button>
-              );
-            })}
+            {avatarGroups.flatMap((g) => [
+              avatarGroups.length > 1 ? (
+                <div key={`g-${g.id}`} role="presentation" className="cp-menu-avatar-group">
+                  {labels.avatarGroups?.[g.id] ?? g.label}
+                </div>
+              ) : null,
+              ...g.ids.map((sp) => {
+                const idx = avatarStart + avatarOrder.indexOf(sp);
+                const on = sp === species;
+                return (
+                  <button
+                    key={sp}
+                    ref={setRef(idx)}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={on}
+                    tabIndex={active === idx ? 0 : -1}
+                    className={cls(idx)}
+                    onClick={() => onPickAvatar(sp)}
+                    onMouseEnter={() => hover(idx)}
+                  >
+                    <CompanionAvatar look={on ? look : defaultLookFor(sp)} size={36} />
+                    <span>{COMPANION_SPECIES[sp].label}</span>
+                  </button>
+                );
+              }),
+            ])}
           </div>
           <div className="cp-menu-sep" role="separator" />
           <button

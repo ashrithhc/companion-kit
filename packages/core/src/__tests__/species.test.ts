@@ -8,7 +8,14 @@ import {
   isCompanionLook,
   pickIdle,
   speciesForLook,
+  speciesSize,
+  locomotionFor,
+  signatureFor,
+  SPECIES_GROUPS,
+  getSpecies,
+  groupSpecies,
 } from '../species.js';
+import { isCompanionAct, mergeCompanionActs, ONE_SHOT_ACTS } from '../acts.js';
 import { normalizeLook } from '../types.js';
 
 describe('companion species', () => {
@@ -40,6 +47,20 @@ describe('companion species', () => {
     assert.equal(speciesForLook('plum').locomotion, 'rappel');
     assert.equal(speciesForLook('ivory').locomotion, 'roll');
     assert.equal(defaultLookFor('lantern'), 'ember');
+    assert.equal(speciesForLook('plume').id, 'peacock');
+    assert.equal(speciesForLook('bald').locomotion, 'fly');
+    assert.equal(speciesForLook('monarch').locomotion, 'flutter');
+    assert.equal(speciesForLook('olive').locomotion, 'crawl');
+    assert.equal(speciesForLook('ash').locomotion, 'walk');
+    assert.equal(speciesForLook('soot').locomotion, 'heavy');
+    assert.equal(speciesForLook('shroud').locomotion, 'vanish');
+    assert.equal(speciesForLook('brief').id, 'lawyerHat');
+    assert.equal(speciesForLook('tuxedo').locomotion, 'walk');
+  });
+
+  it('puts trait acts in the dragon and cobra react catalogs', () => {
+    assert.ok(COMPANION_SPECIES.dragon.reactions.includes('breatheFire'));
+    assert.ok(COMPANION_SPECIES.cobra.reactions.includes('hiss'));
   });
 
   it('normalizes every known look and rejects unknown ones', () => {
@@ -65,5 +86,73 @@ describe('companion species', () => {
   it('keeps bird idle odds summing to one', () => {
     const sum = COMPANION_SPECIES.parrot.idle.reduce((s, p) => s + p.weight, 0);
     assert.ok(Math.abs(sum - 1) < 1e-9);
+  });
+
+  it('draws the dragon big and everyone else at kit size', () => {
+    assert.equal(speciesSize('dragon'), 1.6);
+    assert.equal(speciesForLook('soot').size, 1.6);
+    for (const id of COMPANION_SPECIES_IDS) {
+      if (id !== 'dragon') assert.equal(speciesSize(id), 1, id);
+    }
+    assert.equal(speciesSize('nope'), 1);
+  });
+
+  it('puts every species in a known picker group', () => {
+    const groups = new Set(SPECIES_GROUPS.map((g) => g.id));
+    for (const id of COMPANION_SPECIES_IDS) assert.ok(groups.has(COMPANION_SPECIES[id].group), id);
+  });
+
+  it('resolves signatures to real acts, cheer by default', () => {
+    assert.equal(signatureFor('peacock'), 'fan');
+    assert.equal(signatureFor('dragon'), 'breatheFire');
+    assert.equal(signatureFor('lawyerHat'), 'gavel');
+    assert.equal(signatureFor('parrot'), 'cheer');
+    for (const id of COMPANION_SPECIES_IDS) assert.ok(ONE_SHOT_ACTS.includes(signatureFor(id)), id);
+  });
+
+  it('uses only real acts in react catalogs and species cues', () => {
+    const classReactions = ['startle', 'wave', 'flap', 'spin', 'glow', 'brim', 'bounce', 'reroll', 'unfold'];
+    for (const id of COMPANION_SPECIES_IDS) {
+      const sp = COMPANION_SPECIES[id];
+      for (const r of sp.reactions) assert.ok(classReactions.includes(r) || isCompanionAct(r), `${id} ${r}`);
+      for (const cue of Object.values(sp.cues ?? {})) assert.ok(isCompanionAct(cue), `${id} ${cue}`);
+    }
+  });
+
+  it('lets species cues sit between kit defaults and host config', () => {
+    const bob = getSpecies('bob').cues;
+    assert.equal(mergeCompanionActs(undefined, bob).busy, 'work');
+    assert.equal(mergeCompanionActs(undefined, bob).click, 'menu+react');
+    assert.equal(mergeCompanionActs({ busy: 'pace' }, bob).busy, 'pace');
+    assert.equal(mergeCompanionActs().busy, 'pace');
+  });
+
+  it('picks per-trip locomotion from trip rules', () => {
+    const at = { x: 1000, y: 700 };
+    const eagle = getSpecies('eagle');
+    assert.equal(locomotionFor(eagle, at, { x: 980, y: 600 }), 'fly');
+    assert.equal(locomotionFor(eagle, at, { x: 400, y: 200 }), 'soar');
+    const peacock = getSpecies('peacock');
+    assert.equal(locomotionFor(peacock, at, { x: 800, y: 700 }), 'strut');
+    assert.equal(locomotionFor(peacock, at, { x: 1000, y: 100 }), 'fly');
+    const penguin = getSpecies('penguin');
+    assert.equal(locomotionFor(penguin, at, { x: 600, y: 690 }), 'slide');
+    assert.equal(locomotionFor(penguin, at, { x: 1000, y: 120 }), 'walk');
+    assert.equal(locomotionFor(penguin, at, { x: 1050, y: 700 }), 'walk');
+    assert.equal(locomotionFor(getSpecies('assassin'), at, { x: 0, y: 0 }), 'vanish');
+    assert.equal(locomotionFor(getSpecies('butterfly'), at, { x: 0, y: 0 }), 'flutter');
+    assert.equal(locomotionFor(getSpecies('dragon'), at, { x: 0, y: 0 }), 'heavy');
+  });
+
+  it('groups species in group order, dropping duplicates and empty groups', () => {
+    const groups = groupSpecies(['dice', 'parrot', 'bob', 'parrot', 'owl']);
+    assert.deepEqual(
+      groups.map((g) => [g.id, g.ids]),
+      [
+        ['birds', ['parrot', 'owl']],
+        ['characters', ['bob']],
+        ['objects', ['dice']],
+      ],
+    );
   });
 });

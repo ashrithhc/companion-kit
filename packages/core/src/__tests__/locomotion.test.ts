@@ -4,7 +4,23 @@ import { pitchFor, planFlight, sampleFlight } from '../flight.js';
 import { planTrip } from '../locomotion.js';
 import type { Locomotion } from '../species.js';
 
-const ALL: Locomotion[] = ['fly', 'hover', 'levitate', 'wind', 'glide', 'rappel', 'roll'];
+const ALL: Locomotion[] = [
+  'fly',
+  'hover',
+  'levitate',
+  'wind',
+  'glide',
+  'rappel',
+  'roll',
+  'walk',
+  'crawl',
+  'heavy',
+  'soar',
+  'flutter',
+  'vanish',
+  'strut',
+  'slide',
+];
 const home = { x: 1200, y: 760 };
 const top = { x: 1200, y: 128 };
 const side = { x: 700, y: 600 };
@@ -93,4 +109,62 @@ describe('companion locomotion', () => {
       assert.equal(Math.abs(spin) % 180, 0);
     }
   });
+
+  it('walk hops above the ground line mid-trip', () => {
+    const plan = planTrip('walk', home, side, -1);
+    const mid = plan.sample(side, 0.35);
+    assert.ok(mid.pos.y < lerpY(home, side, 0.35));
+    assert.ok(mid.phase === 'trot' || mid.phase === 'jump' || mid.phase === 'hop');
+  });
+
+  it('crawl undulates with a slither phase', () => {
+    const plan = planTrip('crawl', home, side, -1);
+    assert.equal(plan.sample(side, 0.5).phase, 'slither');
+    assert.equal(plan.sample(side, 0.02).phase, 'coil');
+  });
+  it('heavy flight is the original path, slower', () => {
+    const heavy = planTrip('heavy', home, top, -1);
+    const legacy = planFlight(home, top, -1);
+    assert.ok(heavy.durationMs > legacy.durationMs);
+    const a = heavy.sample(top, 0.5).pos;
+    const b = sampleFlight(legacy, top, 0.5).pos;
+    assert.ok(Math.abs(a.x - b.x) < 1e-6);
+  });
+
+  it('soar climbs above both ends, glides, then dives in', () => {
+    const plan = planTrip('soar', home, side, -1);
+    const ys = Array.from({ length: 41 }, (_, i) => plan.sample(side, i / 40).pos.y);
+    assert.ok(Math.min(...ys) < Math.min(home.y, side.y) - 60);
+    assert.equal(plan.sample(side, 0.5).phase, 'glide');
+    assert.equal(plan.sample(side, 0.85).phase, 'dive');
+    assert.ok(plan.sample(side, 0.85).pitch > 0, 'nose down in the dive');
+  });
+
+  it('vanish stays put, crosses unseen, then appears on the perch', () => {
+    const plan = planTrip('vanish', home, side, -1);
+    assert.deepEqual(plan.sample(side, 0.2).pos, home);
+    assert.equal(plan.sample(side, 0.5).phase, 'gone');
+    assert.deepEqual(plan.sample(side, 0.8).pos, side);
+    assert.equal(plan.sample(side, 0.8).phase, 'appear');
+  });
+
+  it('slide shows the belly pose only while sliding', () => {
+    const flat = { x: 800, y: 760 };
+    const plan = planTrip('slide', home, flat, -1);
+    assert.equal(plan.sample(flat, 0.05).pose, undefined);
+    assert.equal(plan.sample(flat, 0.5).pose, 'slide');
+    assert.equal(plan.sample(flat, 0.5).phase, 'slide');
+  });
+
+  it('flutter wanders off the straight line', () => {
+    const to = { x: 700, y: 760 };
+    const plan = planTrip('flutter', home, to, -1);
+    const ys = Array.from({ length: 21 }, (_, i) => plan.sample(to, i / 20).pos.y);
+    assert.ok(new Set(ys.map((y) => Math.round(y))).size > 5);
+    assert.ok(Math.min(...ys) < 760 - 20);
+  });
 });
+
+function lerpY(a: { y: number }, b: { y: number }, t: number) {
+  return a.y + (b.y - a.y) * t;
+}

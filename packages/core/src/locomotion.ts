@@ -9,7 +9,7 @@
  * current facing.
  */
 
-import { bezier, clamp, type FlightPhase, pitchFor, planFlight, sampleFlight, type Point } from './flight.js';
+import { bezier, bezierSlope, clamp, type FlightPhase, pitchFor, planFlight, sampleFlight, type Point } from './flight.js';
 import type { Locomotion } from './species.js';
 
 export type TripPhase =
@@ -27,7 +27,17 @@ export type TripPhase =
   | 'crawl'
   | 'climb'
   | 'drop'
-  | 'hop';
+  | 'hop'
+  | 'trot'
+  | 'jump'
+  | 'slither'
+  | 'coil'
+  | 'flutter'
+  | 'vanish'
+  | 'gone'
+  | 'appear'
+  | 'strut'
+  | 'slide';
 
 export type TripSample = {
   pos: Point;
@@ -40,6 +50,8 @@ export type TripSample = {
   spin: number;
   /** Screen y the thread hangs from while rappelling; null when there is none. */
   thread: number | null;
+  /** Trait pose the rig shows for this part of the trip (`data-trait-pose`), e.g. `slide`. */
+  pose?: string;
 };
 
 export type TripPlan = {
@@ -297,6 +309,237 @@ function roll(from: Point, to: Point, inward: 1 | -1): TripPlan {
   };
 }
 
+/** Ground trot with hop/jumps (bob, penguin). Stays near the ground line. */
+function walk(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const hops = clamp(Math.round(dist / 220), 2, 5);
+  const bulge = bulgeFor(from, to, inward, 0.35, 50);
+  return {
+    locomotion: 'walk',
+    from,
+    durationMs: clamp(900 + dist * 1.15, 1400, 3200),
+    sample: withVelocity((target, t) => {
+      const i = Math.min(hops - 1, Math.floor(t * hops));
+      const s = t * hops - i;
+      const a = { x: lerp(from.x, target.x, i / hops), y: lerp(from.y, target.y, i / hops) };
+      const b = { x: lerp(from.x, target.x, (i + 1) / hops), y: lerp(from.y, target.y, (i + 1) / hops) };
+      // Alternate a low trot step with a taller jump.
+      const jump = i % 2 === 1;
+      const h = jump ? Math.abs(a.y - b.y) * 0.35 + 52 : Math.abs(a.y - b.y) * 0.15 + 14;
+      const lift = h * 4 * s * (1 - s);
+      const phase: TripPhase = jump ? (s < 0.85 ? 'jump' : 'hop') : s < 0.15 || s > 0.85 ? 'hop' : 'trot';
+      return {
+        pos: {
+          x: lerp(a.x, b.x, ease(s)) + bulge * Math.sin(Math.PI * t),
+          y: lerp(a.y, b.y, ease(s)) - lift,
+        },
+        phase,
+        flap: false,
+        pitch: jump ? -8 * Math.sin(Math.PI * s) : 4 * Math.sin(Math.PI * s),
+        spin: 0,
+        thread: null,
+      };
+    }),
+  };
+}
+
+/** Ground slither with a lateral sine wave (cobra). */
+function crawl(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const bulge = bulgeFor(from, to, inward, 0.5, 70);
+  const nx = -dy / dist;
+  const ny = dx / dist;
+  return {
+    locomotion: 'crawl',
+    from,
+    durationMs: clamp(1100 + dist * 1.4, 1600, 3600),
+    sample: withVelocity((target, t) => {
+      const u = ease(t);
+      const wave = 18 * Math.sin(3.5 * Math.PI * t) * Math.sin(Math.PI * t);
+      const across = {
+        x: lerp(from.x, target.x, u) + nx * wave + bulge * Math.sin(Math.PI * u),
+        y: lerp(from.y, target.y, u) + ny * wave * 0.35,
+      };
+      return {
+        pos: across,
+        phase: t < 0.08 || t > 0.92 ? 'coil' : 'slither',
+        flap: false,
+        pitch: 6 * Math.sin(3.5 * Math.PI * t) * (1 - Math.abs(t - 0.5) * 0.6),
+        spin: 0,
+        thread: null,
+      };
+    }),
+  };
+}
+
+/** Fly with slow, powerful wingbeats (dragon): the original flight, 35% slower. */
+function heavy(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const plan = planFlight(from, to, inward);
+  const durationMs = Math.min(3800, plan.durationMs * 1.35);
+  return {
+    locomotion: 'heavy',
+    from,
+    durationMs,
+    sample(target, t) {
+      const s = sampleFlight(plan, target, t);
+      const ms = clamp(t, 0, 1) * durationMs;
+      const bob = s.phase === 'flap' ? Math.sin((ms / 480) * Math.PI * 2) * 4 : 0;
+      return {
+        pos: { x: s.pos.x, y: s.pos.y + bob },
+        vel: s.vel,
+        phase: s.phase,
+        flap: s.phase === 'flap',
+        pitch: pitchFor(s.vel, s.phase),
+        spin: 0,
+        thread: null,
+      };
+    },
+  };
+}
+
+/** Nose-down pitch (art frame) from a velocity, softened. */
+function pitchFromVel(vx: number, vy: number, k = 0.6, lo = -25, hi = 40): number {
+  if (Math.abs(vx) + Math.abs(vy) < 1e-6) return 0;
+  return clamp(((Math.atan2(vy, Math.abs(vx)) * 180) / Math.PI) * k, lo, hi);
+}
+
+/**
+ * Soar (eagle, long trips): a few strong flaps up into a wide, high arc, a long
+ * glide, then a swoop down onto the perch and a short flare.
+ */
+function soar(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const durationMs = clamp(1500 + dist * 0.9, 1900, 3600);
+  const bulge = bulgeFor(from, to, inward, 1.4, 180);
+  const peak = Math.min(from.y, to.y) - clamp(80 + dist * 0.15, 100, 200);
+  return {
+    locomotion: 'soar',
+    from,
+    durationMs,
+    sample: withVelocity((target, t) => {
+      const u = smooth(t);
+      const c1 = { x: lerp(from.x, target.x, 0.2) + bulge, y: peak };
+      const c2 = { x: lerp(from.x, target.x, 0.85) + bulge * 0.6, y: peak + 20 };
+      const pos = { x: bezier(from.x, c1.x, c2.x, target.x, u), y: bezier(from.y, c1.y, c2.y, target.y, u) };
+      const vx = bezierSlope(from.x, c1.x, c2.x, target.x, u);
+      const vy = bezierSlope(from.y, c1.y, c2.y, target.y, u);
+      const phase: TripPhase = t < 0.16 ? 'flap' : t < 0.74 ? 'glide' : t < 0.93 ? 'dive' : 'flare';
+      return {
+        pos,
+        phase,
+        flap: phase === 'flap' || phase === 'flare',
+        pitch: phase === 'flare' ? -18 : pitchFromVel(vx, vy, phase === 'dive' ? 0.9 : 0.5),
+        spin: 0,
+        thread: null,
+      };
+    }),
+  };
+}
+
+/** Flutter (butterfly): a lifted zig-zag wander with quick bobbing. */
+function flutter(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const nx = -dy / dist;
+  const ny = dx / dist;
+  const bulge = bulgeFor(from, to, inward, 0.8, 100);
+  return {
+    locomotion: 'flutter',
+    from,
+    durationMs: clamp(1400 + dist * 1.1, 1800, 3600),
+    sample: withVelocity((target, t) => {
+      const u = ease(t);
+      const env = Math.sin(Math.PI * t);
+      const zig = 22 * Math.sin(6 * Math.PI * t) * env;
+      const bob = 6 * Math.sin(16 * Math.PI * t) * env;
+      return {
+        pos: {
+          x: lerp(from.x, target.x, u) + nx * zig + bulge * env,
+          y: lerp(from.y, target.y, u) + ny * zig - 50 * env + bob,
+        },
+        phase: 'flutter',
+        flap: true,
+        pitch: 8 * Math.sin(6 * Math.PI * t) * env,
+        spin: 0,
+        thread: null,
+      };
+    }),
+  };
+}
+
+/** Vanish (assassin): smoke on the spot, gone while it crosses, reappears on the perch. */
+function vanish(from: Point, to: Point): TripPlan {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  return {
+    locomotion: 'vanish',
+    from,
+    durationMs: clamp(1200 + dist * 0.25, 1400, 2000),
+    sample: withVelocity((target, t) => {
+      const base = { flap: false, pitch: 0, spin: 0, thread: null };
+      if (t < 0.3) return { ...base, pos: { ...from }, phase: 'vanish' };
+      if (t < 0.7) {
+        const u = smooth((t - 0.3) / 0.4);
+        return { ...base, pos: { x: lerp(from.x, target.x, u), y: lerp(from.y, target.y, u) }, phase: 'gone' };
+      }
+      return { ...base, pos: { ...target }, phase: 'appear' };
+    }),
+  };
+}
+
+/** Strut (peacock, short trips): many low steps with a head-bob, no jumps. */
+function strut(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const steps = clamp(Math.round(dist / 70), 2, 8);
+  const bulge = bulgeFor(from, to, inward, 0.25, 30);
+  return {
+    locomotion: 'strut',
+    from,
+    durationMs: clamp(800 + dist * 2.2, 1100, 2800),
+    sample: withVelocity((target, t) => {
+      const i = Math.min(steps - 1, Math.floor(t * steps));
+      const k = t * steps - i;
+      const a = { x: lerp(from.x, target.x, i / steps), y: lerp(from.y, target.y, i / steps) };
+      const b = { x: lerp(from.x, target.x, (i + 1) / steps), y: lerp(from.y, target.y, (i + 1) / steps) };
+      const lift = (6 + Math.abs(a.y - b.y) * 0.4) * 4 * k * (1 - k);
+      return {
+        pos: { x: lerp(a.x, b.x, smooth(k)) + bulge * Math.sin(Math.PI * t), y: lerp(a.y, b.y, smooth(k)) - lift },
+        phase: 'strut',
+        flap: false,
+        pitch: 5 * Math.sin(2 * Math.PI * k),
+        spin: 0,
+        thread: null,
+      };
+    }),
+  };
+}
+
+/** Slide (penguin, flat ground): flop onto the belly, slide and slow, hop back up. */
+function slide(from: Point, to: Point): TripPlan {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  return {
+    locomotion: 'slide',
+    from,
+    durationMs: clamp(900 + dist * 1.1, 1200, 2800),
+    sample: withVelocity((target, t) => {
+      const base = { flap: false, pitch: 0, spin: 0, thread: null };
+      if (t < 0.12) {
+        const k = t / 0.12;
+        return { ...base, pos: { x: from.x, y: from.y - 12 * Math.sin(Math.PI * k) }, phase: 'hop' };
+      }
+      if (t < 0.88) {
+        const k = (t - 0.12) / 0.76;
+        const u = 1 - (1 - k) ** 2;
+        return { ...base, pos: { x: lerp(from.x, target.x, u), y: lerp(from.y, target.y, u) }, phase: 'slide', pose: 'slide' };
+      }
+      const k = (t - 0.88) / 0.12;
+      return { ...base, pos: { x: target.x, y: target.y - 10 * Math.sin(Math.PI * k) }, phase: 'hop' };
+    }),
+  };
+}
+
 /**
  * Plan a trip. `inward` is +1 when the page lies to the right of the perch
  * (bottom-left corner) and -1 when it lies to the left (bottom-right corner).
@@ -315,6 +558,22 @@ export function planTrip(locomotion: Locomotion, from: Point, to: Point, inward:
       return rappel(from, to);
     case 'roll':
       return roll(from, to, inward);
+    case 'walk':
+      return walk(from, to, inward);
+    case 'crawl':
+      return crawl(from, to, inward);
+    case 'heavy':
+      return heavy(from, to, inward);
+    case 'soar':
+      return soar(from, to, inward);
+    case 'flutter':
+      return flutter(from, to, inward);
+    case 'vanish':
+      return vanish(from, to);
+    case 'strut':
+      return strut(from, to, inward);
+    case 'slide':
+      return slide(from, to);
     default:
       return fly(from, to, inward);
   }
@@ -363,6 +622,7 @@ export function samplePace(locomotion: Locomotion, ms: number, amp: number): Pac
   });
   switch (locomotion) {
     case 'hover':
+    case 'flutter':
       return out(x, -16 + Math.sin(ms / 90) * 1.2, { flap: true, pitch: 8 * Math.cos(ph) * dir });
     case 'levitate':
       return out(x, -10 - Math.sin(s * 2) * 3, { pitch: Math.sin(s * 1.4) * 4 });
@@ -380,6 +640,18 @@ export function samplePace(locomotion: Locomotion, ms: number, amp: number): Pac
         pitch: Math.sin(a) * 14,
       });
     }
+    case 'walk':
+    case 'slide':
+      return out(x, -Math.abs(Math.sin(s * 8)) * 5, { pitch: Math.sin(s * 8) * 3, phase: 'trot' });
+    case 'strut':
+      return out(x, -Math.abs(Math.sin(s * 9)) * 3, { pitch: Math.sin(s * 9) * 4, phase: 'strut' });
+    case 'vanish':
+      return out(x, -Math.abs(Math.sin(s * 8)) * 3, { pitch: Math.sin(s * 8) * 2, phase: 'trot' });
+    case 'crawl':
+      return out(x + Math.sin(s * 10) * 2, Math.sin(s * 5) * 1.2, {
+        pitch: Math.sin(s * 5) * 5,
+        phase: 'slither',
+      });
     default:
       return out(x, -Math.abs(Math.sin(s * 7)) * 6);
   }
