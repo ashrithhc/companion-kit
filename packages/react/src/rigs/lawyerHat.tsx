@@ -1,5 +1,6 @@
 /**
- * Lawyer hat: barrister's powdered wig (`cp-x-brim`), spectacles, gown and bands.
+ * Lawyer hat: barrister's powdered wig (`cp-x-brim`), spectacles (`cp-x-specs`), gown and bands.
+ * `cp-x-gavel` comes out for the `gavel` act.
  * Drawn in the kit frame (100×120, facing left, feet at 52,88).
  */
 export function LawyerHatRig() {
@@ -26,9 +27,18 @@ export function LawyerHatRig() {
                 <circle className="cp-c-pupil" cx="46.6" cy="45.8" r="1.2" />
                 <circle className="cp-c-pupil" cx="57.4" cy="45.8" r="1.2" />
               </g>
-              <path className="cp-s-trim" strokeWidth="0.9" d="M43 45.4a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0M53.8 45.4a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0M50.2 45.4h3.6" />
+              <g className="cp-x-specs">
+                <path className="cp-s-trim" strokeWidth="0.9" d="M43 45.4a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0M53.8 45.4a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0M50.2 45.4h3.6" />
+              </g>
               <path className="cp-s-face" strokeWidth="1.1" d="M43 40.6l6 0.8M61 40.6l-6 0.8" />
               <path className="cp-s-face" strokeWidth="1.1" d="M48.4 55q3.6 1.4 7.2 0" />
+            </g>
+            <g className="cp-x-gavel">
+              <g transform="rotate(-30 74 62)">
+                <path className="cp-c-trim" d="M72 60h3v20h-3Z" />
+                <path className="cp-c-wood" d="M66 54h15v7h-15Z" />
+                <path className="cp-c-trim" d="M66 56h15v1.6h-15Z" />
+              </g>
             </g>
           </g>
         </g>

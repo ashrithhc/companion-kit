@@ -126,6 +126,11 @@ export type CompanionHostProps = {
   portals?: CompanionHostPortal[];
   /** Extra class on the companion button (layering / size for multi-host casts). */
   className?: string;
+  /**
+   * Draw-size multiplier on top of the species' own size (dragon is 1.6).
+   * `0.8` makes every avatar a little smaller; default 1.
+   */
+  size?: number;
   /** Navigate when a menu item has href and no onSelect. */
   onNavigate?: (href: string) => void;
   /**
@@ -288,6 +293,7 @@ export function CompanionHost({
   onCueDismiss,
   cueDismissLabel = 'Dismiss',
   acts: actsProp,
+  size: sizeProp,
   controller: controllerProp,
   pathname = null,
   menuContext,
@@ -331,8 +337,10 @@ export function CompanionHost({
   );
   const controller = controllerProp ?? context?.controller ?? internal.controller;
   const registry = context?.registry ?? internal.registry;
-  const actsRef = useRef(mergeCompanionActs(actsProp));
-  actsRef.current = mergeCompanionActs(actsProp);
+  // Kit defaults < the species' own cues (bob types while busy) < host config.
+  const speciesCues = speciesForLook(lookProp ?? prefs?.look ?? COMPANION_LOOK_DEFAULT).cues;
+  const actsRef = useRef(mergeCompanionActs(actsProp, speciesCues));
+  actsRef.current = mergeCompanionActs(actsProp, speciesCues);
   const providersRef = useRef({ getMenuItems, actionProvider, menuContext });
   providersRef.current = { getMenuItems, actionProvider, menuContext };
   /** Wait before resuming a busy loop after the menu closes (lets a select act finish). */
@@ -387,7 +395,8 @@ export function CompanionHost({
   const speciesInfo = speciesForLook(look);
   const species = speciesInfo.id;
   /** Bigger species (dragon) grow the companion box; the engine anchors feet from it. */
-  const sizeStyle = speciesInfo.size && speciesInfo.size !== 1 ? ({ '--cp-size': speciesInfo.size } as CSSProperties) : undefined;
+  const drawSize = (speciesInfo.size ?? 1) * (sizeProp ?? 1);
+  const sizeStyle = drawSize !== 1 ? ({ '--cp-size': drawSize } as CSSProperties) : undefined;
   const speciesRef = useRef(species);
   speciesRef.current = species;
   const motionRef = useRef(motion);

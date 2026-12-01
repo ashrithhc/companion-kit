@@ -1,6 +1,7 @@
 /**
  * Dragon: drawn big (species size 1.6). Sits on its haunches with bat wings and a
- * spade tail; spreads both wings in flight. Fire comes from the snout (`cp-x-fire`).
+ * spade tail; spreads both wings in flight. Fire comes from the snout (`cp-x-fire`),
+ * smoke puffs from the nostrils (`cp-x-smoke`), ember glow on the chest (`cp-x-glow`).
  * Drawn in the kit frame (100×120, facing left, feet at 52,88).
  */
 export function DragonRig() {
@@ -43,6 +44,11 @@ export function DragonRig() {
                 <path className="cp-c-accent" d="M30 19l-2-5 4 4M24 20l-3-4 4 3" />
                 <path className="cp-s-face" strokeWidth="1" d="M10 33.5C16 36 26 36.5 34 35" />
                 <circle className="cp-c-face" cx="13" cy="28.5" r="0.9" />
+                <g className="cp-x-smoke">
+                  <circle className="cp-c-smoke" cx="8" cy="26" r="1.6" />
+                  <circle className="cp-c-smoke" cx="4.4" cy="21.6" r="2.2" />
+                  <circle className="cp-c-smoke" cx="1" cy="16.4" r="2.8" />
+                </g>
                 <path className="cp-s-face" strokeWidth="1.4" d="M27 23.5C30 22 34 22 36 23.5" />
                 <g className="cp-x-eyes">
                   <circle className="cp-c-eye" cx="31.5" cy="27" r="2.7" />

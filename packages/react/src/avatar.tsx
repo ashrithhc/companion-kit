@@ -296,7 +296,10 @@ const SPARKS: [number, number, string][] = [
   [52, 4, '#0f8f8a'],
 ];
 
-/** Act effects (thinking dots, sleep Zs, cheer sparks, fire plume, listening ring); hidden unless an act shows them. */
+/**
+ * Act effects (thinking dots, sleep Zs, cheer sparks, fire plume, listening ring, roar arcs,
+ * gavel bang, objection mark); hidden unless an act shows them.
+ */
 function ActEffects() {
   return (
     <g className="cp-fx">
@@ -328,6 +331,18 @@ function ActEffects() {
         <path fill="#fff3c0" d="M24 44C18 40 15 36 14 33C16 35 18 38 21 40C17 36 16 32 17 30C20 34 22 38 24 44Z" />
       </g>
       <ellipse className="cp-fx-listen" cx="52" cy="58" rx="46" ry="40" />
+      <g className="cp-fx-roar">
+        <path d="M14 24q-5 7 0 14" />
+        <path d="M8 19q-8 12 0 24" />
+        <path d="M2 14q-11 17 0 34" />
+      </g>
+      <path
+        className="cp-fx-bang"
+        d="M86 62l2.6 5.4 5.6-2.6-2.6 5.6 5.4 2.6-5.4 2.6 2.6 5.6-5.6-2.6-2.6 5.4-2.6-5.4-5.6 2.6 2.6-5.6-5.4-2.6 5.4-2.6-2.6-5.6 5.6 2.6z"
+      />
+      <text className="cp-fx-exclaim" x="78" y="24">
+        !
+      </text>
     </g>
   );
 }

@@ -1,5 +1,6 @@
 /**
  * Assassin: pointed hood, shadowed face with glowing eyes, scarf tail (`cp-x-tail`).
+ * `cp-x-smoke` puffs when it vanishes and reappears.
  * Drawn in the kit frame (100×120, facing left, feet at 52,88).
  */
 export function AssassinRig() {
@@ -32,6 +33,14 @@ export function AssassinRig() {
             </g>
           </g>
         </g>
+      </g>
+      <g className="cp-x-smoke">
+        <circle cx="30" cy="70" r="10" className="cp-c-smoke" />
+        <circle cx="46" cy="62" r="13" className="cp-c-smoke" />
+        <circle cx="62" cy="66" r="11" className="cp-c-smoke" />
+        <circle cx="74" cy="76" r="8" className="cp-c-smoke" />
+        <circle cx="38" cy="82" r="9" className="cp-c-smoke" />
+        <circle cx="56" cy="82" r="10" className="cp-c-smoke" />
       </g>
     </>
   );
