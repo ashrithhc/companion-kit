@@ -1201,13 +1201,56 @@
   --cp-wing: #2a4e68;
   --cp-skin: #d49870;
   --cp-hair: #3a2820;
-  --cp-trim: #e8b84a;
+  --cp-trim: #c45a2a;
   --cp-accent: #1a1a1a;
   --cp-face: #2a1c14;
   --cp-line: #1a3040;
   --cp-eye: #ffffff;
   --cp-pupil: #2a1c14;
   --cp-cheek: rgba(230, 120, 110, 0.4);
+}
+[data-companion-look='bob'] {
+  --cp-body: #2a3a5a;
+  --cp-belly: #f5f2ea;
+  --cp-wing: #1e2a42;
+  --cp-skin: #e0aa80;
+  --cp-hair: #2a221c;
+  --cp-trim: #c8333f;
+  --cp-accent: #1a1a1a;
+  --cp-face: #2a1c14;
+  --cp-line: #1a2438;
+  --cp-eye: #ffffff;
+  --cp-pupil: #2a1c14;
+  --cp-cheek: rgba(230, 120, 110, 0.35);
+}
+[data-companion-look='carl'] {
+  --cp-body: #6b4a28;
+  --cp-belly: #e8dcc0;
+  --cp-wing: #4a3218;
+  --cp-skin: #e0aa80;
+  --cp-hair: #5a3a18;
+  --cp-trim: #2f7a4a;
+  --cp-accent: #c8333f;
+  --cp-face: #2a1c14;
+  --cp-line: #3a2810;
+  --cp-eye: #ffffff;
+  --cp-pupil: #2a1c14;
+  --cp-cheek: rgba(230, 120, 110, 0.4);
+}
+[data-companion-look='max'] {
+  --cp-body: #3a5a78;
+  --cp-belly: #f5f2ea;
+  --cp-wing: #2a4460;
+  --cp-skin: #d8a078;
+  --cp-hair: #1e1e28;
+  --cp-trim: #c9a227;
+  --cp-accent: #1a1a1a;
+  --cp-face: #2a1c14;
+  --cp-line: #1a3048;
+  --cp-eye: #ffffff;
+  --cp-pupil: #2a1c14;
+  --cp-cheek: rgba(230, 120, 110, 0.3);
+  --cp-laptop: #9aa3b2;
 }
 [data-companion-look='soot'] {
   --cp-body: #1a1a1e;
@@ -2650,6 +2693,37 @@
   transform-origin: 90% 5%;
 }
 
+/* Bob looks: attire / hair / accessories swap by look id. Ash keeps the
+   blazer + short hair defaults; other looks hide those and show their own. */
+.cp-x-attire-field,
+.cp-x-attire-hippie,
+.cp-x-attire-polo,
+.cp-x-hair-field,
+.cp-x-hair-neat,
+.cp-x-hair-long,
+.cp-x-beard,
+[data-companion-species='bob'] .cp-x-specs {
+  display: none;
+}
+[data-companion-look='field'] .cp-x-attire-blazer,
+[data-companion-look='carl'] .cp-x-attire-blazer,
+[data-companion-look='max'] .cp-x-attire-blazer,
+[data-companion-look='field'] .cp-x-hair-short,
+[data-companion-look='carl'] .cp-x-hair-short,
+[data-companion-look='max'] .cp-x-hair-short {
+  display: none;
+}
+[data-companion-look='field'] .cp-x-attire-field,
+[data-companion-look='field'] .cp-x-hair-field,
+[data-companion-look='carl'] .cp-x-attire-hippie,
+[data-companion-look='carl'] .cp-x-hair-long,
+[data-companion-look='max'] .cp-x-attire-polo,
+[data-companion-look='max'] .cp-x-hair-neat,
+[data-companion-look='bob'] .cp-x-beard,
+[data-companion-look='bob'] .cp-x-specs {
+  display: inline;
+}
+
 /* Trait poses: the trip sets data-trait-pose (penguin belly slide). */
 .cp-companion[data-trait-pose='slide'] .cp-pose-slide {
   display: inline;
@@ -2742,6 +2816,16 @@
 /* Dragon: heavy wingbeats, nostril smoke, chest embers while busy. */
 .cp-companion[data-trip='heavy'].cp-flapping .cp-x-wing {
   animation-duration: 0.5s;
+}
+/* Glide phase: big slow flaps + snout fire layered on the glide pose (not a
+   static scaleY hold). Reduced-motion / still snaps trips, so this never runs. */
+.cp-companion[data-companion-species='dragon'].cp-gliding .cp-x-wing {
+  transform: none;
+  animation: cp-dragon-glide-flap 0.95s ease-in-out infinite;
+}
+.cp-companion[data-companion-species='dragon'].cp-gliding .cp-x-fire {
+  display: inline;
+  animation: cp-fx-fire 1.35s ease-out infinite;
 }
 .cp-companion.cp-smoke .cp-x-smoke {
   opacity: 1;
@@ -3223,11 +3307,32 @@
   }
 }
 
+@keyframes cp-dragon-glide-flap {
+  0%,
+  100% {
+    transform: rotate(0) scaleY(0.92);
+  }
+  40% {
+    transform: rotate(-38deg) scaleY(0.55);
+  }
+  70% {
+    transform: rotate(-12deg) scaleY(0.78);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cp-x-type,
   .cp-x-tail,
   .cp-x-glow,
   .cp-x-art {
+    animation: none !important;
+  }
+  .cp-companion[data-companion-species='dragon'].cp-gliding .cp-x-wing {
+    animation: none !important;
+    transform: scaleY(0.5);
+  }
+  .cp-companion[data-companion-species='dragon'].cp-gliding .cp-x-fire {
+    display: none !important;
     animation: none !important;
   }
 }
