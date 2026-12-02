@@ -25,7 +25,7 @@ needed a different way to travel, not just new art.
 | Penguin | Tuxedo, Iceberg | walk | blink, wobble, tilt, hop | happyFlap / bounce / wave |
 | Dragon | Soot, Crimson | heavy | blink, wing fidget, glow pulse, smoke puffs, tilt, hop | **breatheFire** / roar / glow / flap |
 | Cobra | Olive, Sand | crawl | blink, sway, lean, flick | **hiss** / strike / startle |
-| Bob | Ash, Field | walk | blink, tilt, lean, coffee sip, hop | wave / thumbsUp / bounce |
+| Bob | Ash, Field, Bob, Carl, Max | walk | blink, tilt, lean, coffee sip, hop | wave / thumbsUp / bounce |
 | Assassin | Shroud, Veil | vanish | blink, lean, look-around, scarf, hop | startle / spin |
 | Lawyer hat | Brief, Gavel | wind | blink, brim twitch, tilt, lean, spectacles | gavel / objection / brim |
 | Guru | Saffron, Dusk | levitate | blink, halo pulse, sway, hop | spin / glow |
@@ -47,13 +47,13 @@ Each newer avatar has its own traits. Species carry them as data:
 
 | Avatar | Traits |
 |---|---|
-| Dragon | **heavy** flight (slow, deep wingbeats), `breatheFire` from the snout, `roar`, nostril smoke puffs (idle `cp-smoke`), chest embers while `pace` / `work` |
+| Dragon | **heavy** flight (slow, deep wingbeats); during the **glide** phase, big slow flaps + snout fire (layered; off under reduced-motion / still), `breatheFire` from the snout, `roar`, nostril smoke puffs (idle `cp-smoke`), chest embers while `pace` / `work` |
 | Peacock | `fan` display (signature), **strut** on trips up to 320 px |
 | Eagle | **soar** on trips of 360 px or more: a high gliding arc, then a swoop (wings tuck in the `dive` phase); `screech` |
 | Butterfly | **flutter** path (zig-zag wander), bask (idle `cp-bask`: wings open and close) |
 | Penguin | belly **slide** on flat trips (120 px or more, rise 60 px or less), waddle while trotting, `happyFlap` |
 | Cobra | `hiss`, `strike`, charmer sway while listening |
-| Bob | `thumbsUp`, `shrug`, `work` (types on a laptop), coffee sip (idle `cp-sip`), wave |
+| Bob | `thumbsUp`, `shrug`, `work` (types on a laptop), coffee sip (idle `cp-sip`), wave. Looks: **Ash** blazer+tie; **Field** open flannel; **Bob** beard+spectacles; **Carl** long hair + beads/vest; **Max** polo + badge. Look greetings in `COMPANION_LOOK_GREETINGS` |
 | Assassin | **vanish**: smoke, gone while crossing, smoke at the perch; scarf streams (idle `cp-scarf`, pacing) |
 | Lawyer hat | `gavel`, `objection`, adjusts spectacles (idle `cp-specs`) |
 
@@ -120,7 +120,7 @@ with the live landing point, like the original flight.
 | `roll` | 2–4 bouncing hops; each hop is a half-turn tumble, so it lands square | `hop` |
 | `walk` | Ground trot with alternating low steps and taller jumps (bob, penguin) | `trot`, `jump`, `hop` |
 | `crawl` | Ground slither with a lateral sine wave (cobra) | `slither`, `coil` |
-| `heavy` | The original flight, 35% slower, with deep bobbing wingbeats (dragon) | `flap`, `glide`, `flare` |
+| `heavy` | The original flight, 35% slower, with deep bobbing wingbeats (dragon). During `glide`, the dragon keeps flapping slowly and breathes fire | `flap`, `glide`, `flare` |
 | `soar` | A few flaps up into a high arc, a long glide, then a swoop and a flare (eagle, long trips) | `flap`, `glide`, `dive`, `flare` |
 | `flutter` | Lifted zig-zag wander with quick bobbing (butterfly) | `flutter` |
 | `vanish` | Stays put in smoke, crosses unseen, reappears on the perch (assassin) | `vanish`, `gone`, `appear` |
@@ -171,7 +171,9 @@ cobra, bob, dragon, assassin and lawyer hat are drawn straight in the kit's
 `cp-x-legs`, `cp-x-tassel`, `cp-x-hood`, `cp-x-tongue`, `cp-x-hood-wide`
 (cobra's flared hood, shown while hissing), `cp-x-fire` (dragon's own snout
 fire; the shared `cp-fx-fire` plume is hidden for the dragon), `cp-x-arm` (bob's
-waving arm, also used by `cheer` and `point`), `cp-x-wing-l` / `cp-x-wing-r`
+waving arm, also used by `cheer` and `point`), look swaps on the bob rig
+(`cp-x-attire-*`, `cp-x-hair-*`, `cp-x-beard`, `cp-x-beads`, `cp-x-badge`;
+`cp-x-specs` for the Bob look), `cp-x-wing-l` / `cp-x-wing-r`
 (butterfly wings hinged on the body), plus `cp-thread` (spider)
 and `cp-face-1…6` (dice).
 

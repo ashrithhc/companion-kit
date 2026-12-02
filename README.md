@@ -92,9 +92,9 @@ A look picks the avatar ("species") and its colours; the species decides how it 
 | Hummingbird | **Emerald**, **Amethyst** | hover and dart |
 | Butterfly | **Monarch**, **Azure** | hover and dart |
 | Penguin | **Tuxedo**, **Iceberg** | walk / jump |
-| Dragon | **Soot**, **Crimson** | glide (+ `breatheFire` act) |
+| Dragon | **Soot**, **Crimson** | heavy flight; glide phase flaps + fire (+ `breatheFire` act) |
 | Cobra | **Olive**, **Sand** | crawl / slither (+ `hiss` act) |
-| Bob | **Ash**, **Field** | walk / jump |
+| Bob | **Ash**, **Field**, **Bob**, **Carl**, **Max** | walk / jump |
 | Assassin | **Shroud**, **Veil** | wind / tumble |
 | Lawyer hat | **Brief**, **Gavel** | wind / tip |
 | Guru | **Saffron**, **Dusk** | levitating |

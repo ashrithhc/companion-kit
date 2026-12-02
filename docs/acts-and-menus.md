@@ -162,5 +162,6 @@ on select) and `keywords` (matched by the ask bar).
 | `ring` | Four actions fanned around the avatar plus More (opens the sections list) | Touch screens, a few frequent actions |
 
 `greeting` takes a string or `(ctx) => string`; `speciesGreeting` gives each
-avatar an English line ("Namaste. What do you seek?"). Copy lives in
-`menuLabels` for translation.
+avatar an English line ("Namaste. What do you seek?"), and for Bob's looks
+(Ash / Field / Bob / Carl / Max) a look-specific line from
+`COMPANION_LOOK_GREETINGS`. Copy lives in `menuLabels` for translation.
