@@ -52,6 +52,9 @@ describe('companion species', () => {
     assert.equal(speciesForLook('monarch').locomotion, 'flutter');
     assert.equal(speciesForLook('olive').locomotion, 'crawl');
     assert.equal(speciesForLook('ash').locomotion, 'walk');
+    assert.equal(speciesForLook('bob').id, 'bob');
+    assert.equal(speciesForLook('carl').id, 'bob');
+    assert.equal(speciesForLook('max').id, 'bob');
     assert.equal(speciesForLook('soot').locomotion, 'heavy');
     assert.equal(speciesForLook('shroud').locomotion, 'vanish');
     assert.equal(speciesForLook('brief').id, 'lawyerHat');

@@ -433,6 +433,9 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
     looks: [
       { id: 'ash', label: 'Ash' },
       { id: 'field', label: 'Field' },
+      { id: 'bob', label: 'Bob' },
+      { id: 'carl', label: 'Carl' },
+      { id: 'max', label: 'Max' },
     ],
     idle: [
       ...blink(0.35),

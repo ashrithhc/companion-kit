@@ -33,6 +33,9 @@ export type SpeciesLook =
   | 'sand'
   | 'ash'
   | 'field'
+  | 'bob'
+  | 'carl'
+  | 'max'
   | 'soot'
   | 'crimson'
   | 'shroud'
@@ -72,6 +75,9 @@ const SPECIES_LOOKS: ReadonlySet<string> = new Set<SpeciesLook>([
   'sand',
   'ash',
   'field',
+  'bob',
+  'carl',
+  'max',
   'soot',
   'crimson',
   'shroud',
