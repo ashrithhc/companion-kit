@@ -20,7 +20,7 @@ export {
   type KitEntry,
 } from './CompanionMenu.js';
 
-export { COMPANION_GREETINGS, speciesGreeting } from './greetings.js';
+export { COMPANION_GREETINGS, COMPANION_LOOK_GREETINGS, speciesGreeting } from './greetings.js';
 
 export {
   CompanionAvatar,

@@ -1,4 +1,4 @@
-import type { SpeciesId } from '@ashrithhc/companion-core';
+import type { CompanionLook, SpeciesId } from '@ashrithhc/companion-core';
 import type { CompanionMenuContext } from './actions.js';
 
 /** English greeting lines in each avatar's voice. Hosts own i18n; copy and translate as needed. */
@@ -24,7 +24,17 @@ export const COMPANION_GREETINGS: Record<SpeciesId, string> = {
   penguin: 'Waddle with me?',
 };
 
-/** `greeting` helper for CompanionHost: the current avatar's line. */
+/** Look-specific lines for human characters that share the bob species. */
+export const COMPANION_LOOK_GREETINGS: Partial<Record<CompanionLook, string>> = {
+  ash: 'Hey — where to?',
+  field: 'Field reporting. Where next?',
+  bob: 'Bob here. What do you need?',
+  carl: 'Peace — where are we headed?',
+  max: 'Quick sync — where to?',
+};
+
+/** `greeting` helper for CompanionHost: look line when set, else the avatar's line. */
 export function speciesGreeting(ctx: CompanionMenuContext): string | null {
+  if (ctx.look && COMPANION_LOOK_GREETINGS[ctx.look]) return COMPANION_LOOK_GREETINGS[ctx.look]!;
   return ctx.species ? COMPANION_GREETINGS[ctx.species] : null;
 }
