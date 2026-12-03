@@ -14,7 +14,7 @@ import {
   type CompanionLook,
   type SpeciesId,
 } from '@ashrithhc/companion-core';
-import { SPECIES_RIGS } from './rigs/index.js';
+import { FOLLOWER_RIGS, SPECIES_RIGS } from './rigs/index.js';
 
 export type { CompanionLook };
 export {
@@ -365,6 +365,24 @@ export function CompanionRig({ look, rigRef }: { look: CompanionLook; rigRef?: R
         </g>
       </g>
       <ActEffects />
+    </svg>
+  );
+}
+
+/** Art for a trailing companion (the elephant's calf), coloured by the leader's look. */
+export function CompanionFollowerRig({ look, follower }: { look: CompanionLook; follower: string }) {
+  const Rig = FOLLOWER_RIGS[follower];
+  if (!Rig) return null;
+  return (
+    <svg
+      viewBox={`0 0 ${COMPANION_VIEWBOX.w} ${COMPANION_VIEWBOX.h}`}
+      className="cp-svg"
+      data-companion-look={look}
+      data-companion-species={speciesForLook(look).id}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <Rig />
     </svg>
   );
 }

@@ -36,6 +36,7 @@ import {
   type Locomotion,
   locomotionFor,
   pickIdle,
+  restFormFor,
   signatureFor,
   type SpeciesId,
 } from './species.js';
@@ -60,6 +61,8 @@ export type EngineElements = {
   home?: HTMLElement;
   /** @deprecated Prefer `perches`. Still supported for ParrotMail / older hosts. */
   top?: HTMLElement;
+  /** Trailing companion element for species with a `follower` (the elephant's calf). */
+  follower?: HTMLElement | null;
 };
 
 export type BirdAnchor = { feet: Point; box: DOMRect };
@@ -76,6 +79,13 @@ type Options = {
   species?: SpeciesId;
   /** Called after the bird lands or is re-placed, so a menu can follow it. */
   onSettle?: (anchor: BirdAnchor) => void;
+  /** Called when a one-shot act starts (the host plays its sound, if any). */
+  onAct?: (act: OneShotAct) => void;
+  /**
+   * Let acts touch the host page: a `stomp` jiggles the perch element a few px.
+   * Default false.
+   */
+  touchPage?: boolean;
 };
 
 /** Every idle class any species can pulse, so a species switch clears them all. */
@@ -84,7 +94,7 @@ const IDLE_CLASSES = [
 ];
 
 /** Ground locomotions keep the perched art (data-pose `walking`) and its shadow. */
-const GROUND: ReadonlySet<Locomotion> = new Set(['walk', 'crawl', 'strut', 'slide', 'vanish']);
+const GROUND: ReadonlySet<Locomotion> = new Set(['walk', 'crawl', 'strut', 'slide', 'vanish', 'lumber']);
 
 /** Reactions with their own classes; any other reaction is a one-shot act. */
 type ClassReaction = 'startle' | 'wave' | 'flap' | 'spin' | 'glow' | 'brim' | 'bounce' | 'reroll' | 'unfold' | 'breatheFire' | 'hiss';
@@ -129,6 +139,15 @@ const ACT_CLASSES = ONE_SHOT_ACTS.map((a) => `cp-act-${a}`);
 export const VISIT_PERCH_ID = '__visit';
 
 const SETTLE_MS = 300;
+
+/** Swap effect when a rest form comes or goes (the bat's swirl of bats). */
+const FORM_SWAP_MS = 650;
+
+/** Perch jiggle on `stomp` (with `touchPage`). */
+const JIGGLE_MS = 450;
+
+/** Top speed of a follower catching up (px/ms), so side switches and pauses never teleport it. */
+const FOLLOW_SPEED = 0.45;
 
 /** Minimum gap between the companion box and the viewport's left, right and top edges. */
 const EDGE_PX = 4;
@@ -184,6 +203,19 @@ export class CompanionEngine {
   private pendingLoop: LoopAct | null = null;
   private loopRaf = 0;
   private visitDwell = 5000;
+  private onAct?: (act: OneShotAct) => void;
+  private touchPage: boolean;
+  /** Rest form shown now (`data-form`), and the viewBox y gripping the perch. */
+  private form: string | null = null;
+  private gripY: number = COMPANION_FEET.y;
+  private follower: HTMLElement | null = null;
+  /** Leader's follow points (behind it), newest last, for the follower to replay. */
+  private trail: { t: number; x: number; y: number }[] = [];
+  private followRaf = 0;
+  private followAt: Point | null = null;
+  private followLast = 0;
+  /** False until the constructor has placed the companion (no trail from the origin). */
+  private placed = false;
 
   constructor(els: EngineElements, opts: Options) {
     const normalized = normalizeElements(els);
@@ -199,14 +231,19 @@ export class CompanionEngine {
     this.motion = opts.motion;
     this.species = getSpecies(opts.species ?? 'parrot');
     this.onSettle = opts.onSettle;
+    this.onAct = opts.onAct;
+    this.touchPage = !!opts.touchPage;
+    this.follower = els.follower ?? null;
     this.flip = this.restFacing();
     this.face(this.flip);
     this.bird.dataset.pose = 'perched';
     this.bird.dataset.locomotion = this.species.locomotion;
-    window.addEventListener('resize', this.snap);
-    window.addEventListener('scroll', this.snap, { passive: true });
+    window.addEventListener('resize', this.onViewport);
+    window.addEventListener('scroll', this.onViewport, { passive: true });
     window.addEventListener('pointermove', this.onPointer, { passive: true });
     document.addEventListener('visibilitychange', this.onVisibility);
+    this.placed = true;
+    this.applyRestForm(false);
     this.snap();
     this.applyMotion();
   }
@@ -217,11 +254,12 @@ export class CompanionEngine {
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.lookRaf);
     cancelAnimationFrame(this.loopRaf);
+    cancelAnimationFrame(this.followRaf);
     for (const t of this.timers) clearTimeout(t);
     clearTimeout(this.idleTimer);
     clearTimeout(this.ambientTimer);
-    window.removeEventListener('resize', this.snap);
-    window.removeEventListener('scroll', this.snap);
+    window.removeEventListener('resize', this.onViewport);
+    window.removeEventListener('scroll', this.onViewport);
     window.removeEventListener('pointermove', this.onPointer);
     document.removeEventListener('visibilitychange', this.onVisibility);
   }
@@ -249,8 +287,28 @@ export class CompanionEngine {
     this.species = next;
     this.bird.dataset.locomotion = next.locomotion;
     delete this.bird.dataset.face;
+    this.setForm(null, false);
     this.clearLifeClasses();
     this.land(this.at);
+  }
+
+  /** Let acts touch the host page (see `touchPage`). */
+  setTouchPage(on: boolean) {
+    this.touchPage = on;
+  }
+
+  /**
+   * Attach (or drop) the trailing companion element. The host renders it for
+   * species with a `follower`; it starts at rest beside the leader.
+   */
+  setFollower(el: HTMLElement | null) {
+    if (el === this.follower) return;
+    cancelAnimationFrame(this.followRaf);
+    this.followRaf = 0;
+    this.follower = el;
+    this.trail = [];
+    this.followAt = null;
+    if (el) this.snap();
   }
 
   /** Re-anchor the feet after the companion's box changes size (e.g. the host `size` prop). */
@@ -323,6 +381,7 @@ export class CompanionEngine {
     }
     this.clearLifeClasses();
     this.reacting = true;
+    if (pick in ONE_SHOT_ACT_MS) this.onAct?.(pick as OneShotAct);
     const cls = REACT_CLASS[pick as ClassReaction];
     const ms = REACT_MS[pick as ClassReaction];
     this.pulse(cls, ms);
@@ -355,7 +414,12 @@ export class CompanionEngine {
     this.reacting = true;
     const ms = ONE_SHOT_ACT_MS[act];
     this.pulse(`cp-act-${act}`, ms);
+    this.onAct?.(act);
     if (act === 'flip') this.later(() => this.rollFace(), ms / 2);
+    if (act === 'stomp' && this.touchPage) {
+      const el = this.perch(this.at)?.element;
+      if (el) this.later(() => this.jigglePerch(el), ms * 0.45);
+    }
     this.later(() => {
       this.reacting = false;
       if (!this.paused && !this.flying && !this.loopAct) {
@@ -487,6 +551,7 @@ export class CompanionEngine {
     delete bird.dataset.phase;
     delete bird.dataset.trip;
     delete bird.dataset.traitPose;
+    this.setForm(null, true);
     bird.classList.add('cp-crouch');
     await this.wait(CROUCH_MS);
     if (token !== this.token) return;
@@ -538,6 +603,7 @@ export class CompanionEngine {
     this.stopLoop(false);
     // Cut short any settle glide so the companion is on its perch.
     cancelAnimationFrame(this.loopRaf);
+    if (act === 'pace') this.setForm(null, true);
     this.snap();
     this.clearLifeClasses();
     clearTimeout(this.idleTimer);
@@ -587,6 +653,7 @@ export class CompanionEngine {
     if (ease === 'keep') return true;
     this.face(this.restFacing());
     if (!ease || this.motion === 'still') {
+      this.applyRestForm(false);
       this.snap();
       return true;
     }
@@ -599,7 +666,10 @@ export class CompanionEngine {
       const p = this.perchPoint(this.at);
       this.place(from.x + (p.x - from.x) * k, from.y + (p.y - from.y) * k);
       if (u < 1) this.loopRaf = requestAnimationFrame(step);
-      else this.snap();
+      else {
+        this.applyRestForm(true);
+        this.snap();
+      }
     };
     this.loopRaf = requestAnimationFrame(step);
     return true;
@@ -625,6 +695,111 @@ export class CompanionEngine {
     const units = Math.max(0, (feetY - anchorY) / scale - THREAD_DROP);
     style.setProperty('--cp-thread', units.toFixed(1));
   }
+
+  /**
+   * Show the species' rest form for the current perch (the bat hangs from high
+   * perches and stands caped on low ones). Changes re-anchor the grip point.
+   */
+  private applyRestForm(animate: boolean) {
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
+    this.setForm(restFormFor(this.species, this.perchPoint(this.at).y, vh), animate);
+  }
+
+  private setForm(form: { id: string; gripY?: number } | null, animate: boolean) {
+    const id = form?.id ?? null;
+    if (id === this.form) return;
+    const had = this.form;
+    this.form = id;
+    this.gripY = form?.gripY ?? COMPANION_FEET.y;
+    if (id) this.bird.dataset.form = id;
+    else delete this.bird.dataset.form;
+    if (animate && this.motion !== 'still' && (had || id)) this.pulse('cp-form-swap', FORM_SWAP_MS);
+  }
+
+  /** `stomp` with `touchPage`: the perch element jiggles (CSS `translate`, so its own transform is kept). */
+  private jigglePerch(el: HTMLElement) {
+    if (this.flying) return;
+    el.classList.remove('cp-perch-jiggle');
+    void el.offsetWidth;
+    el.classList.add('cp-perch-jiggle');
+    // A plain timeout: the class must come off the host's element even if the engine is destroyed.
+    setTimeout(() => el.classList.remove('cp-perch-jiggle'), JIGGLE_MS);
+  }
+
+  /** Record where the follower should be (behind the leader) and keep it moving. */
+  private pushTrail(x: number, y: number) {
+    const spec = this.species.follower;
+    if (!spec || !this.follower || !this.placed) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    // gap is in px at size 1 (a 77 px tall box); art faces left at flip > 0, so "behind" is to the right.
+    const scale = this.bird.offsetHeight / 77 || 1;
+    let behind = (this.flip >= 0 ? 1 : -1) * spec.gap * scale;
+    // At a screen edge (the home corner) there is no room behind: stand on the other side.
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const half = (this.follower.offsetWidth || 0) / 2 + EDGE_PX;
+    if (vw > 0 && (x + behind < half || x + behind > vw - half)) behind = -behind;
+    this.trail.push({ t: now, x: x + behind, y });
+    const keep = now - spec.delayMs - 1500;
+    while (this.trail.length > 2 && this.trail[1]!.t < keep) this.trail.shift();
+    if (!this.followRaf) this.followRaf = requestAnimationFrame(this.followFrame);
+  }
+
+  /** Leader's follow point `delayMs` ago (interpolated). */
+  private trailAt(t: number): Point | null {
+    const tr = this.trail;
+    if (!tr.length) return null;
+    if (t <= tr[0]!.t) return { x: tr[0]!.x, y: tr[0]!.y };
+    for (let i = tr.length - 1; i >= 0; i--) {
+      const a = tr[i]!;
+      if (a.t <= t) {
+        const b = tr[i + 1];
+        if (!b) return { x: a.x, y: a.y };
+        const k = (t - a.t) / (b.t - a.t || 1);
+        return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+      }
+    }
+    return null;
+  }
+
+  private followFrame = (now: number) => {
+    this.followRaf = 0;
+    const el = this.follower;
+    const spec = this.species.follower;
+    if (!el || !spec || this.destroyed) return;
+    const delay = this.motion === 'still' ? 0 : spec.delayMs;
+    const target = this.trailAt(now - delay);
+    if (!target) return;
+    const prev = this.followAt;
+    const dt = this.followLast ? Math.min(64, now - this.followLast) : 16;
+    this.followLast = now;
+    let next = target;
+    if (prev && this.motion !== 'still') {
+      // Walk, never jump: the trail can step when "behind" switches side or after a pause.
+      const d = Math.hypot(target.x - prev.x, target.y - prev.y);
+      const max = FOLLOW_SPEED * dt;
+      if (d > max) next = { x: prev.x + ((target.x - prev.x) / d) * max, y: prev.y + ((target.y - prev.y) / d) * max };
+    }
+    this.followAt = next;
+    const behindTarget = Math.hypot(target.x - next.x, target.y - next.y) > 0.5;
+    const dx = prev ? next.x - prev.x : 0;
+    const moving = !!prev && Math.hypot(dx, next.y - prev.y) > 0.15;
+    if (Math.abs(dx) > 0.3) el.dataset.facing = dx > 0 ? 'right' : 'left';
+    else if (!moving) el.dataset.facing = this.flip < 0 ? 'right' : 'left';
+    if (moving) el.dataset.moving = '';
+    else delete el.dataset.moving;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    let left = next.x - (COMPANION_FEET.x / COMPANION_VIEWBOX.w) * w;
+    if (vw > 0) left = clamp(left, EDGE_PX, Math.max(EDGE_PX, vw - w - EDGE_PX));
+    const top = next.y - (COMPANION_FEET.y / COMPANION_VIEWBOX.h) * h;
+    el.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+    const last = this.trail[this.trail.length - 1];
+    // Keep going until the follower has caught up with the newest point.
+    if (moving || behindTarget || (last && now - delay < last.t + 32)) {
+      this.followRaf = requestAnimationFrame(this.followFrame);
+    } else this.followLast = 0;
+  };
 
   /** Dice-style rigs show `data-face`; pick a different face from the current one. */
   private rollFace() {
@@ -655,8 +830,9 @@ export class CompanionEngine {
     const w = bird.offsetWidth;
     const h = bird.offsetHeight;
     const ax = (COMPANION_FEET.x / COMPANION_VIEWBOX.w) * w;
-    const ay = (COMPANION_FEET.y / COMPANION_VIEWBOX.h) * h;
+    const ay = (this.gripY / COMPANION_VIEWBOX.h) * h;
     this.pos = { x, y };
+    if (this.follower) this.pushTrail(x, y);
     let left = x - ax;
     let top = y - ay;
     const onScreen = typeof window !== 'undefined' && y >= 0 && y <= window.innerHeight;
@@ -673,7 +849,15 @@ export class CompanionEngine {
     // Effects outside the rig (roar arcs, gavel bang) mirror on this.
     this.bird.dataset.facing = f < 0 ? 'right' : 'left';
     this.rig.style.transform = `scale(${f}, 1)`;
+    // The follower walks round to stay behind a leader that turns on its perch.
+    if (this.follower && !this.flying && !this.loopAct) this.pushTrail(this.pos.x, this.pos.y);
   }
+
+  /** Resize / scroll: a perch may have crossed the high line, so re-pick the rest form. */
+  private onViewport = () => {
+    if (!this.flying && !this.loopAct && !this.destroyed) this.applyRestForm(false);
+    this.snap();
+  };
 
   private snap = () => {
     if (this.flying || this.destroyed || this.loopAct === 'pace') return;
@@ -705,6 +889,7 @@ export class CompanionEngine {
     this.at = name;
     if (name !== VISIT_PERCH_ID) delete this.registry.byId[VISIT_PERCH_ID];
     setPerchShown(this.registry, name);
+    if (this.loopAct !== 'pace' && this.pendingLoop !== 'pace') this.applyRestForm(animate);
     // Land facing the way it flew, then turn to face the page (the CSS transition animates the turn).
     const rest = this.restFacing();
     if (!animate) {

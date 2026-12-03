@@ -37,7 +37,11 @@ export type TripPhase =
   | 'gone'
   | 'appear'
   | 'strut'
-  | 'slide';
+  | 'slide'
+  | 'gather'
+  | 'disperse'
+  | 'flit'
+  | 'lumber';
 
 export type TripSample = {
   pos: Point;
@@ -541,6 +545,105 @@ function slide(from: Point, to: Point): TripPlan {
 }
 
 /**
+ * Cloud (wizard): the smoke at his feet gathers into a cloud, he rises on it,
+ * drifts across seated, settles, and the cloud thins away on the perch.
+ */
+function cloud(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const height = Math.min(90, 44 + dist * 0.06);
+  const bulge = bulgeFor(from, to, inward, 0.75, 90);
+  return {
+    locomotion: 'cloud',
+    from,
+    durationMs: clamp(2100 + dist * 1.4, 2800, 4000),
+    sample: withVelocity((target, t) => {
+      const base = { flap: false, spin: 0, thread: null };
+      if (t < 0.14) return { ...base, pos: { ...from }, phase: 'gather', pitch: 0 };
+      if (t > 0.9) return { ...base, pos: { ...target }, phase: 'disperse', pitch: 0 };
+      const u = (t - 0.14) / 0.76;
+      const lift = u < 0.25 ? smooth(u / 0.25) : u > 0.8 ? 1 - smooth((u - 0.8) / 0.2) : 1;
+      const across = clamp((u - 0.15) / 0.7, 0, 1);
+      return {
+        ...base,
+        pos: {
+          x: lerp(from.x, target.x, ease(across)) + bulge * Math.sin(Math.PI * across),
+          y: lerp(from.y, target.y, ease(clamp((u - 0.18) / 0.64, 0, 1))) - height * lift,
+        },
+        phase: u < 0.25 ? 'rise' : u > 0.8 ? 'settle' : 'drift',
+        pitch: Math.sin(u * Math.PI * 2) * 2,
+      };
+    }),
+  };
+}
+
+/** Triangle wave in [-1, 1]. */
+const tri = (x: number) => (2 / Math.PI) * Math.asin(Math.sin(x));
+
+/**
+ * Flit (bat): the original flight path, a little quicker, with fast shallow
+ * beats and sharp side-to-side jinks across the line of travel.
+ */
+function flit(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const plan = planFlight(from, to, inward);
+  const durationMs = clamp(plan.durationMs * 0.9, 1000, 4000);
+  const jinks = clamp(Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 140), 3, 7);
+  return {
+    locomotion: 'flit',
+    from,
+    durationMs,
+    sample(target, t) {
+      const tt = clamp(t, 0, 1);
+      const s = sampleFlight(plan, target, tt);
+      const env = Math.sin(Math.PI * tt);
+      const w = tri(2 * Math.PI * jinks * tt) * env;
+      const speed = Math.hypot(s.vel.x, s.vel.y);
+      const nx = speed > 1e-6 ? -s.vel.y / speed : 0;
+      const ny = speed > 1e-6 ? s.vel.x / speed : 0;
+      const bob = Math.sin(((tt * durationMs) / 110) * Math.PI * 2) * 1.6 * env;
+      const flare = s.phase === 'flare';
+      return {
+        pos: { x: s.pos.x + nx * 14 * w, y: s.pos.y + ny * 14 * w + bob },
+        vel: s.vel,
+        phase: flare ? 'flare' : 'flit',
+        flap: true,
+        pitch: pitchFor(s.vel, s.phase) * 0.6 + 8 * w,
+        spin: 0,
+        thread: null,
+      };
+    },
+  };
+}
+
+/**
+ * Lumber (elephant): slow, heavy steps that barely leave the ground. Long trips
+ * break into a surprisingly bouncy trot for the second half.
+ */
+function lumber(from: Point, to: Point, inward: 1 | -1): TripPlan {
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const durationMs = clamp(1400 + dist * 2.0, 1800, 4000);
+  const steps = Math.max(2, Math.round(durationMs / 520));
+  const trotFrom = dist > 520 ? 0.55 : 1;
+  const bulge = bulgeFor(from, to, inward, 0.3, 40);
+  return {
+    locomotion: 'lumber',
+    from,
+    durationMs,
+    sample: withVelocity((target, t) => {
+      const prog = t - (Math.sin(2 * Math.PI * t) / (2 * Math.PI)) * 0.6;
+      const x = lerp(from.x, target.x, prog) + bulge * Math.sin(Math.PI * t);
+      const y = lerp(from.y, target.y, prog);
+      const base = { flap: false, spin: 0, thread: null };
+      if (t < trotFrom || trotFrom >= 1) {
+        const k = (t * steps) % 1;
+        return { ...base, pos: { x, y: y - 3 * Math.sin(Math.PI * k) }, phase: 'lumber', pitch: 2 * Math.sin(2 * Math.PI * k) };
+      }
+      const k = (((t - trotFrom) / (1 - trotFrom)) * 3) % 1;
+      return { ...base, pos: { x, y: y - 64 * k * (1 - k) }, phase: 'trot', pitch: -4 * Math.sin(Math.PI * k) };
+    }),
+  };
+}
+
+/**
  * Plan a trip. `inward` is +1 when the page lies to the right of the perch
  * (bottom-left corner) and -1 when it lies to the left (bottom-right corner).
  */
@@ -574,6 +677,12 @@ export function planTrip(locomotion: Locomotion, from: Point, to: Point, inward:
       return strut(from, to, inward);
     case 'slide':
       return slide(from, to);
+    case 'cloud':
+      return cloud(from, to, inward);
+    case 'flit':
+      return flit(from, to, inward);
+    case 'lumber':
+      return lumber(from, to, inward);
     default:
       return fly(from, to, inward);
   }
@@ -625,7 +734,16 @@ export function samplePace(locomotion: Locomotion, ms: number, amp: number): Pac
     case 'flutter':
       return out(x, -16 + Math.sin(ms / 90) * 1.2, { flap: true, pitch: 8 * Math.cos(ph) * dir });
     case 'levitate':
+    case 'cloud':
       return out(x, -10 - Math.sin(s * 2) * 3, { pitch: Math.sin(s * 1.4) * 4 });
+    case 'flit':
+      return out(x + Math.sin(s * 9) * 5, -22 + Math.sin(ms / 80) * 1.6, {
+        flap: true,
+        pitch: 8 * Math.sin(s * 9),
+        phase: 'flit',
+      });
+    case 'lumber':
+      return out(x * 0.8, -Math.abs(Math.sin(s * 5)) * 2, { pitch: Math.sin(s * 5) * 2, phase: 'lumber' });
     case 'roll':
       return out(x, -Math.abs(Math.sin(s * 6)) * 4, { spin: ((x * ramp) / 17) * (180 / Math.PI) });
     case 'rappel':

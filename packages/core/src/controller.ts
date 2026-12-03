@@ -5,6 +5,7 @@
  */
 
 import type { CompanionAct, CompanionActEvent } from './acts.js';
+import type { CompanionMemorySpot } from './memory.js';
 import type { PortalId } from './portals.js';
 
 export type CompanionTarget = Element | string;
@@ -15,7 +16,9 @@ export type CompanionCommand =
   | { type: 'event'; event: CompanionActEvent }
   | { type: 'goTo'; target: CompanionTarget; then?: CompanionAct; dwellMs?: number }
   | { type: 'portalTo'; id: PortalId; then?: CompanionAct; dwellMs?: number }
-  | { type: 'home' };
+  | { type: 'home' }
+  | { type: 'remember'; spot: Omit<CompanionMemorySpot, 'at'> }
+  | { type: 'recall' };
 
 export type WhileBusyOptions = {
   /** Act while working. Default: the host's `busy` cue. `none` plays nothing. */
@@ -41,6 +44,10 @@ export type CompanionController = {
    */
   portalTo(id: PortalId, opts?: { then?: CompanionAct; dwellMs?: number }): void;
   goHome(): void;
+  /** Remember where the user is (host `memory` on), for the `recall` event on a later visit. */
+  remember(spot: Omit<CompanionMemorySpot, 'at'>): void;
+  /** Point back to the remembered spot now (bubble + `recall` cue). */
+  recall(): void;
   /**
    * Run `work` with a busy loop, then the success or error act. Overlapping
    * calls share one loop that ends when the last settles. Returns `work`'s result.
@@ -69,6 +76,8 @@ export function createCompanionController(): CompanionController {
     goTo: (target, opts) => send({ type: 'goTo', target, then: opts?.then, dwellMs: opts?.dwellMs }),
     portalTo: (id, opts) => send({ type: 'portalTo', id, then: opts?.then, dwellMs: opts?.dwellMs }),
     goHome: () => send({ type: 'home' }),
+    remember: (spot) => send({ type: 'remember', spot }),
+    recall: () => send({ type: 'recall' }),
     isBusy: () => pending > 0,
     async whileBusy(work, opts) {
       pending++;

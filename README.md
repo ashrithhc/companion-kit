@@ -92,12 +92,15 @@ A look picks the avatar ("species") and its colours; the species decides how it 
 | Hummingbird | **Emerald**, **Amethyst** | hover and dart |
 | Butterfly | **Monarch**, **Azure** | hover and dart |
 | Penguin | **Tuxedo**, **Iceberg** | walk / jump |
-| Dragon | **Soot**, **Crimson** | glide (+ `breatheFire` act) |
+| Dragon | **Soot**, **Crimson** | heavy flight; glide phase flaps + fire (+ `breatheFire` act) |
 | Cobra | **Olive**, **Sand** | crawl / slither (+ `hiss` act) |
-| Bob | **Ash**, **Field** | walk / jump |
+| Elephant | **Dusty**, **Rosy**, **Festival** | lumbering walk, trots on long trips; a calf follows (+ `spray`, `trumpet`, `stomp`) |
+| Bat | **Cave**, **Fruit** | jinking flight; hangs from high perches, lands caped on low ones |
+| Bob | **Ash**, **Field**, **Bob**, **Carl**, **Max** | walk / jump |
 | Assassin | **Shroud**, **Veil** | wind / tumble |
 | Lawyer hat | **Brief**, **Gavel** | wind / tip |
 | Guru | **Saffron**, **Dusk** | levitating |
+| Wizard | **Grey**, **Headmaster** | rides a smoke cloud (+ `staffFlare` act) |
 | Lantern | **Ember**, **Jade** | levitating, glowing |
 | Wind hat | **Tweed**, **Moss** | whipping through the wind with a tumble |
 | Paper plane | **Note**, **Sticky** | thrown, stalls, nose-dives |
@@ -111,6 +114,23 @@ Looks are `[data-companion-look]` CSS tokens; owl looks switch to the owl SVG ri
 The owl rig ("Owlet") is a round owl with a heart-shaped facial disc, scalloped breast and wing spots. It has its own eyelid (`cp-lid`, pivot set per species) and pupil group (`cp-pupil`), so the engine's blink and gaze work on owls as well as parrots. On top of the shared tokens, owl looks set `--cp-shade`, `--cp-disc`, `--cp-rim`, `--cp-ray`, `--cp-socket`, `--cp-iris`, `--cp-glint2`, `--cp-tuft`, `--cp-spot`, `--cp-star`, `--cp-drop`, `--cp-scallop`, `--cp-toe`, `--cp-talon` and `--cp-wingbar`; set a mark token (`--cp-star`, `--cp-drop`) to `transparent` to hide that layer. The art uses no gradients, so different looks can share a page.
 
 Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
+
+## Keyboard shortcuts
+
+Default **Ctrl/Cmd+Shift+M** (`mod+shift+m`) focuses the primary companion and
+opens services the same way a click does. Opt out with `hotkey={false}`; mark
+the main host `primary` in a multi-avatar cast. Details: [docs/hotkeys.md](docs/hotkeys.md).
+
+```tsx
+<CompanionHost
+  primary
+  // hotkey="mod+shift+m" // default — omit to keep it
+  // hotkey={false}       // opt out
+  hotkeys={{ guide: 'mod+shift+g' }} // optional extras
+  onHotkey={() => openServices()}    // optional override
+  …
+/>
+```
 
 ## Acts and menus
 

@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "build": "npm run build -w @ashrithhc/companion-core && npm run build -w @ashrithhc/companion-react",
-    "test": "npm run test -w @ashrithhc/companion-core",
+    "test": "npm run test -w @ashrithhc/companion-core && npm run test -w @ashrithhc/companion-react",
     "typecheck": "npm run typecheck -w @ashrithhc/companion-core && npm run typecheck -w @ashrithhc/companion-react"
   },
   "repository": {

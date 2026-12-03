@@ -9,12 +9,15 @@ import {
   type CompanionController,
   CompanionEngine,
   type CompanionLook,
+  type CompanionMemory,
+  type CompanionMemorySpot,
   type CompanionMotion,
   type CompanionPerchDef,
   type CompanionPortalDef,
   type CompanionPrefs,
   type CompanionPrefsStore,
   createCompanionController,
+  createCompanionMemory,
   createCompanionPrefsStore,
   createDefaultPerchDefs,
   DEFAULT_HOME_PERCH_ID,
@@ -44,7 +47,7 @@ import {
   type GetMenuItems,
   resolveMenuItems,
 } from './actions.js';
-import { CompanionRig } from './avatar.js';
+import { CompanionFollowerRig, CompanionRig } from './avatar.js';
 import {
   CompanionMenu,
   type CompanionLinkRenderProps,
@@ -54,6 +57,8 @@ import {
   MENU_WIDTH,
 } from './CompanionMenu.js';
 import { useCompanionContext } from './CompanionProvider.js';
+import { registerCompanionHotkey } from './hotkeyRegistry.js';
+import { playCompanionSound } from './sounds.js';
 
 export type { CompanionLinkRenderProps };
 
@@ -180,6 +185,47 @@ export type CompanionHostProps = {
   showRecent?: boolean;
   /** Change this value to re-read menu items while the menu is open (e.g. live badges). */
   menuKey?: unknown;
+  /**
+   * Primary keyboard shortcut for this host. Default `mod+shift+m` (Ctrl/Cmd+Shift+M)
+   * opens services the same way a click does. Pass `false` to opt out.
+   * When several mounts omit a custom chord, the `primary` host wins (else first
+   * with kit rails / first mounted). See docs/hotkeys.md.
+   */
+  hotkey?: string | false;
+  /**
+   * Extra chords keyed by host id / species / look (or any label the host picks).
+   * Values are the chords; colliding chords warn in dev and last-registered wins.
+   */
+  hotkeys?: Record<string, string>;
+  /**
+   * Mark this host as the target of the default `hotkey` when several mounts
+   * compete for `mod+shift+m`.
+   */
+  primary?: boolean;
+  /**
+   * Override the default hotkey action (focus + open services / click path).
+   * Called instead of the built-in open when the binding fires.
+   */
+  onHotkey?: () => void;
+  /**
+   * Play short synthesised sounds for a few loud acts (trumpet, roar, staff
+   * flare, …). Off by default; browsers only allow audio after a user gesture.
+   */
+  sounds?: boolean;
+  /**
+   * Let acts touch the host page: a `stomp` jiggles the perch element a few px
+   * (CSS `translate`, so the element's own transform is kept). Default false.
+   */
+  touchPage?: boolean;
+  /**
+   * "Never forgets": remember where the user was (menu picks, or
+   * `controller.remember`) and point back to it on their next visit with a
+   * bubble and the `recall` cue. `true` stores under `<prefs key>.memory`;
+   * pass a `createCompanionMemory()` store to choose the key. Default false.
+   */
+  memory?: boolean | CompanionMemory;
+  /** Recall bubble text. Default: `You left off at <label>`. */
+  recallText?: (spot: CompanionMemorySpot) => string;
 };
 
 function resolvePerchTarget(target: CompanionPerchTarget | undefined): HTMLElement | null {
@@ -307,10 +353,20 @@ export function CompanionHost({
   menuLabels = {},
   showRecent = false,
   menuKey,
+  hotkey,
+  hotkeys: hotkeysProp,
+  primary = false,
+  onHotkey,
+  sounds = false,
+  touchPage = false,
+  memory: memoryProp = false,
+  recallText,
 }: CompanionHostProps) {
   const menuId = useId();
+  const hotkeyMountId = useId();
   const birdRef = useRef<HTMLButtonElement>(null);
   const rigRef = useRef<SVGGElement>(null);
+  const followerRef = useRef<HTMLSpanElement>(null);
   const homeRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -330,6 +386,13 @@ export function CompanionHost({
   const [quietUntil, setQuietUntil] = useState(0);
   const [registryTick, setRegistryTick] = useState(0);
   const reducedMotion = usePrefersReducedMotion();
+  const [recallSpot, setRecallSpot] = useState<CompanionMemorySpot | null>(null);
+  const soundsRef = useRef(sounds);
+  soundsRef.current = sounds;
+  const touchPageRef = useRef(touchPage);
+  touchPageRef.current = touchPage;
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
 
   const context = useCompanionContext();
   const internal = useMemo(
@@ -371,6 +434,22 @@ export function CompanionHost({
   const kitRendersTop =
     defaultPerches && !perchesProp?.some((p) => p.id === DEFAULT_TOP_PERCH_ID && p.target != null);
 
+  // Keyed on the store key, so an inline `createCompanionMemory()` prop doesn't re-arm recall each render.
+  const memoryKey = memoryProp === true ? `${prefsStore.key}.memory` : memoryProp ? memoryProp.key : null;
+  const memoryObjRef = useRef(memoryProp);
+  memoryObjRef.current = memoryProp;
+  const memory = useMemo(
+    () =>
+      memoryKey == null
+        ? null
+        : typeof memoryObjRef.current === 'object' && memoryObjRef.current
+          ? memoryObjRef.current
+          : createCompanionMemory({ key: memoryKey }),
+    [memoryKey],
+  );
+  const memoryRef = useRef(memory);
+  memoryRef.current = memory;
+
   const recentKey = `${prefsStore.key}.recent`;
   const quietKey = `${prefsStore.key}.quietUntil`;
 
@@ -398,6 +477,11 @@ export function CompanionHost({
   /** Bigger species (dragon) grow the companion box; the engine anchors feet from it. */
   const drawSize = (speciesInfo.size ?? 1) * (sizeProp ?? 1);
   const sizeStyle = drawSize !== 1 ? ({ '--cp-size': drawSize } as CSSProperties) : undefined;
+  /** Trailing companion (the elephant's calf), drawn at its own fraction of the leader's size. */
+  const followerSpec = speciesInfo.follower;
+  const followerStyle = followerSpec
+    ? ({ '--cp-size': drawSize * followerSpec.size } as CSSProperties)
+    : undefined;
   const speciesRef = useRef(species);
   speciesRef.current = species;
   const motionRef = useRef(motion);
@@ -452,7 +536,7 @@ export function CompanionHost({
     const homeReady = perchDefs.some((d) => d.home && elements[d.id]);
     if (!homeReady) return;
     const engine = new CompanionEngine(
-      { bird, rig, perches: elements },
+      { bird, rig, perches: elements, follower: followerRef.current },
       {
         corner: cornerRef.current,
         motion: motionRef.current,
@@ -461,6 +545,10 @@ export function CompanionHost({
         portalElements: collectPortalElements(),
         species: speciesRef.current,
         onSettle: (a) => placeMenu(a),
+        onAct: (act) => {
+          if (soundsRef.current) playCompanionSound(act);
+        },
+        touchPage: touchPageRef.current,
       },
     );
     engineRef.current = engine;
@@ -486,6 +574,64 @@ export function CompanionHost({
   useLayoutEffect(() => {
     engineRef.current?.refresh();
   }, [drawSize]);
+
+  // The follower element mounts with its species; hand it to the engine after setSpecies.
+  const followerId = followerSpec?.id ?? null;
+  useLayoutEffect(() => {
+    engineRef.current?.setFollower(followerId ? followerRef.current : null);
+  }, [followerId, species]);
+
+  useEffect(() => {
+    engineRef.current?.setTouchPage(touchPage);
+  }, [touchPage]);
+
+  /** Point back to the remembered spot: bubble, then walk there (if on the page) or play the recall cue. */
+  const runRecall = useCallback(() => {
+    const spot = memoryRef.current?.recall();
+    const engine = engineRef.current;
+    if (!spot || !engine) return;
+    setRecallSpot(spot);
+    let el: Element | null = null;
+    try {
+      el = spot.target ? document.querySelector(spot.target) : null;
+    } catch {
+      // A stale or invalid stored selector: just play the cue in place.
+    }
+    if (el instanceof HTMLElement) {
+      setOpen(false);
+      const { act } = resolveCue(actsRef.current.recall);
+      void engine.goTo(el, { then: act && act !== 'react' ? act : undefined });
+    } else perform(actsRef.current.recall);
+  }, [perform]);
+
+  // A returning user: recall where they left off, once per visit (session) per spot.
+  const runRecallRef = useRef(runRecall);
+  runRecallRef.current = runRecall;
+  const hasMemory = !!memory;
+  useEffect(() => {
+    if (!shown || !hasMemory) return;
+    const t = setTimeout(() => {
+      const mem = memoryRef.current;
+      const spot = mem?.recall();
+      if (!mem || !spot || spot.href === pathnameRef.current || openRef.current) return;
+      const flag = `${mem.key}.recalled`;
+      try {
+        if (window.sessionStorage.getItem(flag) === String(spot.at)) return;
+        window.sessionStorage.setItem(flag, String(spot.at));
+      } catch {
+        // No session storage: recall once per mount.
+      }
+      runRecallRef.current();
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [shown, hasMemory]);
+
+  // The bubble waits behind a host cue bubble; its 9 s only run while it shows.
+  useEffect(() => {
+    if (!recallSpot || cueText) return;
+    const t = setTimeout(() => setRecallSpot(null), 9000);
+    return () => clearTimeout(t);
+  }, [recallSpot, cueText]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -540,9 +686,15 @@ export function CompanionHost({
           case 'home':
             void engine.goHome();
             break;
+          case 'remember':
+            memoryRef.current?.remember(cmd.spot);
+            break;
+          case 'recall':
+            runRecall();
+            break;
         }
       }),
-    [controller, perform],
+    [controller, perform, runRecall],
   );
 
   // Page actions can change while the menu is open.
@@ -679,6 +831,42 @@ export function CompanionHost({
     [],
   );
 
+  // Keyboard shortcuts: register on mount, unregister on unmount.
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const quietRef = useRef(quiet);
+  quietRef.current = quiet;
+  const onHotkeyRef = useRef(onHotkey);
+  onHotkeyRef.current = onHotkey;
+  const extraChords = useMemo(() => Object.values(hotkeysProp ?? {}), [hotkeysProp]);
+
+  useEffect(() => {
+    return registerCompanionHotkey({
+      id: hotkeyMountId,
+      primary,
+      defaultPerches,
+      hotkey,
+      extraChords,
+      isLive: () => shownRef.current && !quietRef.current,
+      invoke: () => {
+        if (onHotkeyRef.current) {
+          onHotkeyRef.current();
+          return;
+        }
+        // Same path as avatar click → services: play the click cue and open the menu.
+        birdRef.current?.focus();
+        const { menu: opensMenu, act } = resolveCue(actsRef.current.click);
+        const engine = engineRef.current;
+        if (act === 'react') engine?.react();
+        else if (act) engine?.play(act);
+        if (opensMenu) {
+          setMenuPos(null);
+          setOpen(true);
+        }
+      },
+    });
+  }, [hotkeyMountId, primary, defaultPerches, hotkey, extraChords]);
+
   if (!shown || !prefs) return null;
 
   const hide = () => {
@@ -697,6 +885,8 @@ export function CompanionHost({
   const selectItem = (item: CompanionMenuItem) => {
     setOpen(false);
     remember(item);
+    // Only places (items with an href) are worth coming back to, not one-off actions.
+    if (memory && item.label && item.href) memory.remember({ label: item.label, href: item.href });
     const cue = (item.act ?? actsRef.current.select) as ActCue;
     const { act } = resolveCue(cue);
     // `signature` plays the species' own act, which has its own length.
@@ -840,6 +1030,18 @@ export function CompanionHost({
           </span>
         ) : null}
       </button>
+      {followerSpec ? (
+        <span
+          ref={followerRef}
+          className="cp-follower"
+          data-companion-follower={followerSpec.id}
+          data-motion={motion}
+          style={followerStyle}
+          aria-hidden="true"
+        >
+          <CompanionFollowerRig look={look} follower={followerSpec.id} />
+        </span>
+      ) : null}
       {menu}
       {cueText
         ? createPortal(
@@ -861,7 +1063,42 @@ export function CompanionHost({
             </div>,
             document.body,
           )
-        : null}
+        : recallSpot
+          ? createPortal(
+              <div
+                className="cp-cue cp-recall"
+                role="status"
+                style={{
+                  bottom: '5.5rem',
+                  right: corner === 'br' ? '1.25rem' : undefined,
+                  left: corner === 'bl' ? '1.25rem' : undefined,
+                }}
+              >
+                <button
+                  type="button"
+                  className="cp-cue-dismiss"
+                  aria-label={cueDismissLabel}
+                  onClick={() => setRecallSpot(null)}
+                >
+                  ×
+                </button>
+                <span style={{ paddingRight: 14 }}>
+                  {recallSpot.href
+                    ? renderLink({
+                        href: recallSpot.href,
+                        className: 'cp-recall-link',
+                        children: recallText?.(recallSpot) ?? `You left off at ${recallSpot.label}`,
+                        onClick: () => {
+                          setRecallSpot(null);
+                          if (onNavigate) onNavigate(recallSpot.href!);
+                        },
+                      })
+                    : (recallText?.(recallSpot) ?? `You left off at ${recallSpot.label}`)}
+                </span>
+              </div>,
+              document.body,
+            )
+          : null}
     </>
   );
 }

@@ -20,10 +20,11 @@ export {
   type KitEntry,
 } from './CompanionMenu.js';
 
-export { COMPANION_GREETINGS, speciesGreeting } from './greetings.js';
+export { COMPANION_GREETINGS, COMPANION_LOOK_GREETINGS, speciesGreeting } from './greetings.js';
 
 export {
   CompanionAvatar,
+  CompanionFollowerRig,
   CompanionRig,
   ParrotRig,
   COMPANION_LOOK_DEFAULT,
@@ -35,7 +36,9 @@ export {
   type CompanionLook,
 } from './avatar.js';
 
-export { SPECIES_RIGS } from './rigs/index.js';
+export { FOLLOWER_RIGS, SPECIES_RIGS } from './rigs/index.js';
+
+export { COMPANION_SOUND_ACTS, playCompanionSound } from './sounds.js';
 
 export {
   CompanionHost,
@@ -50,6 +53,13 @@ export {
   type CompanionLinkRenderProps,
   type CompanionPerchTarget,
 } from './CompanionHost.js';
+
+export {
+  dispatchCompanionHotkey,
+  registerCompanionHotkey,
+  resolveCompanionHotkeyMount,
+  type CompanionHotkeyMount,
+} from './hotkeyRegistry.js';
 
 export { CompanionSettingsSection } from './CompanionSettings.js';
 
@@ -81,6 +91,7 @@ export {
   COMPANION_PREFS_DEFAULTS,
   COMPANION_VIEWBOX,
   createCompanionCueBus,
+  createCompanionMemory,
   createCompanionPrefsStore,
   buildPortalRegistry,
   createDefaultPerchDefs,
@@ -98,6 +109,8 @@ export {
   type CompanionCorner,
   type CompanionCue,
   type CompanionCueBus,
+  type CompanionMemory,
+  type CompanionMemorySpot,
   type CompanionMotion,
   type CompanionPerch,
   type CompanionPerchDef,
@@ -120,13 +133,22 @@ export {
   COMPANION_ACTS,
   createCompanionController,
   DEFAULT_COMPANION_ACTS,
+  DEFAULT_COMPANION_HOTKEY,
   LOOP_ACTS,
   ONE_SHOT_ACTS,
+  competesForDefaultHotkey,
+  eventMatchesHotkey,
+  isEditableKeyboardTarget,
+  parseHotkey,
+  pickDefaultHotkeyTarget,
   type ActCue,
   type CompanionAct,
   type CompanionActEvent,
   type CompanionActsConfig,
   type CompanionController,
+  type HotkeyEventLike,
+  type HotkeyMountCandidate,
+  type HotkeyParts,
   type LoopAct,
   type OneShotAct,
   type WhileBusyOptions,
