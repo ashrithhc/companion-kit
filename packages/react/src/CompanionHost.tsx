@@ -434,12 +434,18 @@ export function CompanionHost({
   const kitRendersTop =
     defaultPerches && !perchesProp?.some((p) => p.id === DEFAULT_TOP_PERCH_ID && p.target != null);
 
+  // Keyed on the store key, so an inline `createCompanionMemory()` prop doesn't re-arm recall each render.
+  const memoryKey = memoryProp === true ? `${prefsStore.key}.memory` : memoryProp ? memoryProp.key : null;
+  const memoryObjRef = useRef(memoryProp);
+  memoryObjRef.current = memoryProp;
   const memory = useMemo(
     () =>
-      memoryProp === true
-        ? createCompanionMemory({ key: `${prefsStore.key}.memory` })
-        : memoryProp || null,
-    [memoryProp, prefsStore.key],
+      memoryKey == null
+        ? null
+        : typeof memoryObjRef.current === 'object' && memoryObjRef.current
+          ? memoryObjRef.current
+          : createCompanionMemory({ key: memoryKey }),
+    [memoryKey],
   );
   const memoryRef = useRef(memory);
   memoryRef.current = memory;
@@ -585,28 +591,47 @@ export function CompanionHost({
     const engine = engineRef.current;
     if (!spot || !engine) return;
     setRecallSpot(spot);
-    const el = spot.target ? document.querySelector(spot.target) : null;
+    let el: Element | null = null;
+    try {
+      el = spot.target ? document.querySelector(spot.target) : null;
+    } catch {
+      // A stale or invalid stored selector: just play the cue in place.
+    }
     if (el instanceof HTMLElement) {
+      setOpen(false);
       const { act } = resolveCue(actsRef.current.recall);
       void engine.goTo(el, { then: act && act !== 'react' ? act : undefined });
     } else perform(actsRef.current.recall);
   }, [perform]);
 
-  // A returning user: recall where they left off, once per mount.
+  // A returning user: recall where they left off, once per visit (session) per spot.
+  const runRecallRef = useRef(runRecall);
+  runRecallRef.current = runRecall;
+  const hasMemory = !!memory;
   useEffect(() => {
-    if (!shown || !memory) return;
+    if (!shown || !hasMemory) return;
     const t = setTimeout(() => {
-      const spot = memory.recall();
-      if (spot && spot.href !== pathnameRef.current && !openRef.current) runRecall();
+      const mem = memoryRef.current;
+      const spot = mem?.recall();
+      if (!mem || !spot || spot.href === pathnameRef.current || openRef.current) return;
+      const flag = `${mem.key}.recalled`;
+      try {
+        if (window.sessionStorage.getItem(flag) === String(spot.at)) return;
+        window.sessionStorage.setItem(flag, String(spot.at));
+      } catch {
+        // No session storage: recall once per mount.
+      }
+      runRecallRef.current();
     }, 1500);
     return () => clearTimeout(t);
-  }, [shown, memory, runRecall]);
+  }, [shown, hasMemory]);
 
+  // The bubble waits behind a host cue bubble; its 9 s only run while it shows.
   useEffect(() => {
-    if (!recallSpot) return;
+    if (!recallSpot || cueText) return;
     const t = setTimeout(() => setRecallSpot(null), 9000);
     return () => clearTimeout(t);
-  }, [recallSpot]);
+  }, [recallSpot, cueText]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -860,7 +885,8 @@ export function CompanionHost({
   const selectItem = (item: CompanionMenuItem) => {
     setOpen(false);
     remember(item);
-    if (memory && item.label) memory.remember({ label: item.label, href: item.href });
+    // Only places (items with an href) are worth coming back to, not one-off actions.
+    if (memory && item.label && item.href) memory.remember({ label: item.label, href: item.href });
     const cue = (item.act ?? actsRef.current.select) as ActCue;
     const { act } = resolveCue(cue);
     // `signature` plays the species' own act, which has its own length.

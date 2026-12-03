@@ -37,7 +37,11 @@ export function playCompanionSound(act: OneShotAct): void {
   if (!Ctor) return;
   try {
     ctx ??= new Ctor();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (ctx.state !== 'running') {
+      // No user gesture yet: wake it for next time, but never queue tones on a frozen clock.
+      ctx.resume().catch(() => {});
+      return;
+    }
     const now = ctx.currentTime;
     for (const t of tones) {
       const start = now + (t.delay ?? 0) / 1000;
