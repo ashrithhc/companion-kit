@@ -730,15 +730,15 @@ export function CompanionHost({
     const placesRes = resolveMenuItems({ getMenuItems: g, actionProvider: a }, ctx);
     const servicesRes = resolveServices(gs, ctx);
 
-    const finish = (places: CompanionMenuItem[], services: CompanionMenuItem[]) => {
+    const finish = (places: CompanionMenuItem[], serviceItems: CompanionMenuItem[]) => {
       if (!live) return;
-      setItems([...page, ...servicesToMenuItems(services), ...places]);
+      setItems([...page, ...serviceItems, ...places]);
     };
 
     const placesReady = Array.isArray(placesRes);
     const servicesReady = Array.isArray(servicesRes);
     if (placesReady && servicesReady) {
-      finish(placesRes, servicesRes);
+      finish(placesRes, servicesToMenuItems(servicesRes));
       return () => {
         live = false;
       };
@@ -748,7 +748,7 @@ export function CompanionHost({
       placesReady ? Promise.resolve(placesRes) : placesRes,
       servicesReady ? Promise.resolve(servicesRes) : servicesRes,
     ]).then(
-      ([places, services]) => finish(places, services),
+      ([places, services]) => finish(places, servicesToMenuItems(services)),
       () => live && setItems(page),
     );
     return () => {
