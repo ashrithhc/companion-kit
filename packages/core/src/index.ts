@@ -170,3 +170,15 @@ export {
   type HideRouteMatcher,
   type HideRoutePatterns,
 } from './hide-routes.js';
+
+export {
+  competesForDefaultHotkey,
+  DEFAULT_COMPANION_HOTKEY,
+  eventMatchesHotkey,
+  isEditableKeyboardTarget,
+  parseHotkey,
+  pickDefaultHotkeyTarget,
+  type HotkeyEventLike,
+  type HotkeyMountCandidate,
+  type HotkeyParts,
+} from './hotkeys.js';
