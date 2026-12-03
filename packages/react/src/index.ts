@@ -51,6 +51,13 @@ export {
   type CompanionPerchTarget,
 } from './CompanionHost.js';
 
+export {
+  dispatchCompanionHotkey,
+  registerCompanionHotkey,
+  resolveCompanionHotkeyMount,
+  type CompanionHotkeyMount,
+} from './hotkeyRegistry.js';
+
 export { CompanionSettingsSection } from './CompanionSettings.js';
 
 export {
@@ -120,13 +127,22 @@ export {
   COMPANION_ACTS,
   createCompanionController,
   DEFAULT_COMPANION_ACTS,
+  DEFAULT_COMPANION_HOTKEY,
   LOOP_ACTS,
   ONE_SHOT_ACTS,
+  competesForDefaultHotkey,
+  eventMatchesHotkey,
+  isEditableKeyboardTarget,
+  parseHotkey,
+  pickDefaultHotkeyTarget,
   type ActCue,
   type CompanionAct,
   type CompanionActEvent,
   type CompanionActsConfig,
   type CompanionController,
+  type HotkeyEventLike,
+  type HotkeyMountCandidate,
+  type HotkeyParts,
   type LoopAct,
   type OneShotAct,
   type WhileBusyOptions,

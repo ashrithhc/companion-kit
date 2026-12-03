@@ -54,6 +54,7 @@ import {
   MENU_WIDTH,
 } from './CompanionMenu.js';
 import { useCompanionContext } from './CompanionProvider.js';
+import { registerCompanionHotkey } from './hotkeyRegistry.js';
 
 export type { CompanionLinkRenderProps };
 
@@ -180,6 +181,28 @@ export type CompanionHostProps = {
   showRecent?: boolean;
   /** Change this value to re-read menu items while the menu is open (e.g. live badges). */
   menuKey?: unknown;
+  /**
+   * Primary keyboard shortcut for this host. Default `mod+shift+m` (Ctrl/Cmd+Shift+M)
+   * opens services the same way a click does. Pass `false` to opt out.
+   * When several mounts omit a custom chord, the `primary` host wins (else first
+   * with kit rails / first mounted). See docs/hotkeys.md.
+   */
+  hotkey?: string | false;
+  /**
+   * Extra chords keyed by host id / species / look (or any label the host picks).
+   * Values are the chords; colliding chords warn in dev and last-registered wins.
+   */
+  hotkeys?: Record<string, string>;
+  /**
+   * Mark this host as the target of the default `hotkey` when several mounts
+   * compete for `mod+shift+m`.
+   */
+  primary?: boolean;
+  /**
+   * Override the default hotkey action (focus + open services / click path).
+   * Called instead of the built-in open when the binding fires.
+   */
+  onHotkey?: () => void;
 };
 
 function resolvePerchTarget(target: CompanionPerchTarget | undefined): HTMLElement | null {
@@ -307,8 +330,13 @@ export function CompanionHost({
   menuLabels = {},
   showRecent = false,
   menuKey,
+  hotkey,
+  hotkeys: hotkeysProp,
+  primary = false,
+  onHotkey,
 }: CompanionHostProps) {
   const menuId = useId();
+  const hotkeyMountId = useId();
   const birdRef = useRef<HTMLButtonElement>(null);
   const rigRef = useRef<SVGGElement>(null);
   const homeRef = useRef<HTMLDivElement>(null);
@@ -678,6 +706,42 @@ export function CompanionHost({
     },
     [],
   );
+
+  // Keyboard shortcuts: register on mount, unregister on unmount.
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const quietRef = useRef(quiet);
+  quietRef.current = quiet;
+  const onHotkeyRef = useRef(onHotkey);
+  onHotkeyRef.current = onHotkey;
+  const extraChords = useMemo(() => Object.values(hotkeysProp ?? {}), [hotkeysProp]);
+
+  useEffect(() => {
+    return registerCompanionHotkey({
+      id: hotkeyMountId,
+      primary,
+      defaultPerches,
+      hotkey,
+      extraChords,
+      isLive: () => shownRef.current && !quietRef.current,
+      invoke: () => {
+        if (onHotkeyRef.current) {
+          onHotkeyRef.current();
+          return;
+        }
+        // Same path as avatar click → services: play the click cue and open the menu.
+        birdRef.current?.focus();
+        const { menu: opensMenu, act } = resolveCue(actsRef.current.click);
+        const engine = engineRef.current;
+        if (act === 'react') engine?.react();
+        else if (act) engine?.play(act);
+        if (opensMenu) {
+          setMenuPos(null);
+          setOpen(true);
+        }
+      },
+    });
+  }, [hotkeyMountId, primary, defaultPerches, hotkey, extraChords]);
 
   if (!shown || !prefs) return null;
 
