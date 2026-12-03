@@ -182,11 +182,14 @@ The avatar still knows nothing itself; the menu is assembled each time it opens:
 
 1. **Page actions**: any component calls `useCompanionActions(items, deps)`
    while mounted. They default to the `page` section ("On this page").
-2. **Host items**: `getMenuItems(ctx)` / `actionProvider`, default section
+2. **Page services**: `getServices(ctx)` returns contextual offerings for the
+   current path (routes, same-page targets). Mapped into the same **On this
+   page** section. See [page-services.md](page-services.md).
+3. **Host items**: `getMenuItems(ctx)` / `actionProvider`, default section
    `places` ("Go to"). May return a promise; the menu shows "Loading…".
-3. **Recent**: on menus with more than five places, up to three recently chosen
+4. **Recent**: on menus with more than five places, up to three recently chosen
    ones move into "Recent" (remembered per prefs key in localStorage).
-4. **Kit items** at the foot: `kitItems={['avatar', 'quiet', 'home', 'hide']}`
+5. **Kit items** at the foot: `kitItems={['avatar', 'quiet', 'home', 'hide']}`
    (default `['hide']`). `avatar` opens an avatar picker (`avatarChoices`);
    `quiet` keeps it still for an hour; `home` sends it home.
 

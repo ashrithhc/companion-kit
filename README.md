@@ -76,7 +76,7 @@ function Shell({ pathname, navigate }: { pathname: string; navigate: (href: stri
 }
 ```
 
-**Do not** put product routes inside the kit. Pass `getMenuItems` / `ActionProvider` from the same IA source as your sidebar.
+**Do not** put product routes inside the kit. Pass `getMenuItems` / `ActionProvider` from the same IA source as your sidebar. For offerings that change with the page, pass `getServices={(ctx) => …}` (listed under **On this page** with go-to via `href` / `target` / `portalId`) — see [docs/page-services.md](docs/page-services.md).
 
 ## Avatars & looks
 
