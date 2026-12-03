@@ -34,7 +34,7 @@ export function BobRig() {
             <g className="cp-x-attire-field">
               <path className="cp-c-body" d="M38 64C38 58 44 54 52 54C60 54 66 58 66 64L66 80L38 80Z" />
               <path className="cp-c-belly" d="M44 54C46 60 48 66 52 70C56 66 58 60 60 54C56 56 48 56 44 54Z" />
-              <path className="cp-s-line" strokeWidth="0.7" d="M42 62h20M42 68h20M42 74h20" opacity="0.35" />
+              <path className="cp-s-line" strokeWidth="0.7" d="M42 62h20M42 68h20M42 74h20M43 57v23M61 57v23" opacity="0.35" />
               <path className="cp-c-trim" d="M47 54L52 60L57 54L55 54L52 57L49 54Z" opacity="0.85" />
               <rect className="cp-c-belly" x="47.5" y="72" width="9" height="6" rx="1" />
               <rect className="cp-c-accent" x="47.5" y="72" width="9" height="1.8" rx="0.6" />
@@ -92,6 +92,13 @@ export function BobRig() {
             <g className="cp-x-head">
               <circle className="cp-c-skin" cx="35.6" cy="36" r="3" />
               <circle className="cp-c-skin" cx="68.4" cy="36" r="3" />
+              {/* Carl: long hair falls behind the face to the shoulders */}
+              <g className="cp-x-hair-long">
+                <path
+                  className="cp-c-hair"
+                  d="M33 32C31 18 41 9 52 9C63 9 73 18 71 32C72 44 74 54 71 63C67 61 63 57 61 50L43 50C41 57 37 61 33 63C30 54 32 44 33 32Z"
+                />
+              </g>
               <ellipse className="cp-c-skin" cx="52" cy="34" rx="16" ry="17" />
 
               {/* Short hair: ash / field / bob */}
@@ -110,10 +117,13 @@ export function BobRig() {
                 <path className="cp-c-hair" d="M44 22C48 16 56 15 62 18C58 18 52 19 46 22Z" />
                 <path className="cp-s-line" strokeWidth="0.7" d="M50 14v12" opacity="0.35" />
               </g>
-              {/* Carl: long flowing hair */}
+              {/* Carl: centre-parted fringe framing the face + headband */}
               <g className="cp-x-hair-long">
-                <path className="cp-c-hair" d="M34 34C30 22 40 10 52 10C64 10 74 22 70 34C72 42 74 52 72 62C68 58 66 50 66 42C64 48 60 52 56 54C58 46 60 38 58 32C54 28 48 28 44 32C42 38 44 46 46 54C42 52 38 48 36 42C36 50 34 58 30 62C28 52 30 42 34 34Z" />
-                <path className="cp-c-hair" d="M40 24C46 16 58 16 64 24C60 22 54 20 52 22C50 20 44 22 40 24Z" />
+                <path
+                  className="cp-c-hair"
+                  d="M36 33C34 19 42 12 52 12C62 12 70 19 68 33C66 26 60 21 53 21L52 24L51 21C44 21 38 26 36 33Z"
+                />
+                <path className="cp-s-trim" strokeWidth="2" d="M36.8 27.6Q52 14 67.2 27.6" />
               </g>
 
               <g className="cp-x-eyes">
@@ -136,9 +146,13 @@ export function BobRig() {
               <path className="cp-s-face" strokeWidth="1.2" d="M42 30.4q3.6-1.6 7 0M55 30.4q3.6-1.6 7 0" />
               <ellipse className="cp-c-cheek" cx="41.6" cy="42" rx="2.6" ry="1.5" />
               <ellipse className="cp-c-cheek" cx="62.4" cy="42" rx="2.6" ry="1.5" />
+              {/* Bob: full beard (sideburns → jaw → chin) + moustache; mouth stays on a skin gap */}
               <g className="cp-x-beard">
-                <path className="cp-c-hair" d="M42 44C44 50 48 54 52 55C56 54 60 50 62 44C58 48 54 50 52 50C50 50 46 48 42 44Z" />
-                <path className="cp-c-hair" d="M48 42C50 46 54 46 56 42C54 44 50 44 48 42Z" opacity="0.85" />
+                <path
+                  className="cp-c-hair"
+                  d="M35.6 31C34.4 44 40 56 52 59.5C64 56 69.6 44 68.4 31L64.8 31C65 38 63.4 44 60 47C57 49.4 55 49.8 52 49.8C49 49.8 47 49.4 44 47C40.6 44 39 38 39.2 31Z"
+                />
+                <path className="cp-c-hair" d="M45.4 43C47.6 40.2 50.4 40.2 52 41.8C53.6 40.2 56.4 40.2 58.6 43C56.4 43.4 54 43 52 42.8C50 43 47.6 43.4 45.4 43Z" />
               </g>
               <path className="cp-s-face" strokeWidth="1.3" d="M47.6 43.6q4.4 3.4 8.8 0" />
             </g>
