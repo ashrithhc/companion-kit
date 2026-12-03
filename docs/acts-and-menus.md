@@ -29,11 +29,17 @@ Two additions that let the host app shape what the companion does and offers.
 | `gavel` | one-shot | Bounce with a bang; the lawyer hat swings its gavel |
 | `objection` | one-shot | Point with a red "!" |
 | `happyFlap` | one-shot | Two hops, wings flapping, sparks (penguin) |
+| `staffFlare` | one-shot | Puffs up; the wizard raises his staff, the knot blazes and smoke bursts out (Headmaster: wand flourish and sparks) |
+| `capeFlare` | one-shot | Puffs up; the bat's caped form sweeps its cape wide and glares |
+| `spray` | one-shot | Nod; the elephant lifts its trunk and sprays droplets that splash on the perch line |
+| `trumpet` | one-shot | Head up and shake with sound arcs; the elephant's ears flare |
+| `stomp` | one-shot | Rear and slam with a ground ripple; with `touchPage` the perch element jiggles |
+| `recall` | one-shot | Nod; the elephant holds up a note card (see [Memory](#memory-and-recall)) |
 | `signature` | one-shot | Plays the species' own move: `signatureFor(id)` (`cheer` when it has none) |
 | `pace` | loop | Walks back and forth along its perch in its own way: birds hop, the hummingbird hovers, guru and lantern float, dice roll, the spider scuttles, the hat skids, the plane circles, bob/penguin trot, cobra slithers |
 | `sleep` | loop | Eyes shut, slow breathing, Zs |
 | `listen` | loop | Leans in with a pulsing ring; the cobra sways like a charmed snake |
-| `work` | loop | Busy at a task: thinking dots; bob types on a laptop, the dragon's chest glows |
+| `work` | loop | Busy at a task: thinking dots; bob types on a laptop, the dragon's chest glows, the wizard reads a floating book |
 
 One-shots add `cp-act-<name>` to the companion and animate the `.cp-act` group
 inside the rig (so they follow its facing). Loops set `data-act`. Effects
@@ -59,6 +65,7 @@ opens the menu and `menu+<act>` does both.
 | `cue` | `cueText` appears | `react` |
 | `route` | `pathname` prop changes | `none` |
 | `typing` | User types in the ask bar | `listen` |
+| `recall` | A returning user's remembered spot is recalled (`memory`) | `nod` |
 
 ### Directing from code
 
@@ -76,6 +83,8 @@ companion.portalTo('dock', { then: 'cheer' });
 companion.play('breatheFire'); // or 'hiss' for cobra
 companion.goHome();
 companion.emit('success');
+companion.remember({ label: 'Q3 report', href: '/reports/q3', target: '#q3' });
+companion.recall();
 ```
 
 - `whileBusy` runs the `busy` loop until the work settles, then `success` or
@@ -120,10 +129,47 @@ defaults and your `acts` prop, so your config always wins:
 | Cobra | error → `strike` |
 | Bob | success → `thumbsUp`, error → `shrug`, busy → `work` |
 | Lawyer hat | error → `gavel`, select → `objection` |
+| Wizard | success → `staffFlare`, busy → `work` |
+| Bat | success → `capeFlare` |
+| Elephant | success → `trumpet`, error → `stomp`, recall → `recall` |
 
 `mergeCompanionActs(acts, species.cues)` does the merge. To give every avatar
 one line, use `signature`: `acts={{ success: 'signature' }}` makes the peacock
 fan, the dragon breathe fire and the lawyer slam the gavel.
+
+### Memory and recall
+
+`memory` on `CompanionHost` (default off) lets the companion remember where
+the user was and point back to it on their next visit:
+
+```tsx
+<CompanionHost memory recallText={(s) => `Back to ${s.label}?`} … />
+companion.remember({ label: 'Q3 report', href: '/reports/q3', target: '#q3' });
+```
+
+- Menu picks are remembered automatically (label + href); call
+  `controller.remember(spot)` for anything else. Only the last spot is kept,
+  in localStorage under `<prefs key>.memory` (or pass your own
+  `createCompanionMemory({ key })`). Nothing leaves the browser.
+- About 1.5 s after mount, if a spot younger than 7 days exists and its `href`
+  is not the current `pathname`, a bubble says "You left off at …" (a link when
+  there is an `href`) and the `recall` cue plays. If `target` matches an element
+  on the page, the companion travels there first and plays the act on arrival.
+- `controller.recall()` does the same on demand.
+- The elephant answers with its note card; other avatars nod (kit default).
+
+### Sounds and page touch
+
+- `sounds` (default off): short synthesised sounds (Web Audio, no files) for
+  `trumpet`, `roar`, `screech`, `staffFlare`, `capeFlare` and `stomp`.
+  `playCompanionSound(act)` is exported for custom use. Browsers only allow
+  audio after a user gesture, so the first sounds may be silent.
+- `touchPage` (default off): a `stomp` jiggles the perch element a few px with
+  the CSS `translate` property, so the element's own `transform` is kept. This
+  is the only act that touches host markup (it adds `cp-perch-jiggle` for
+  450 ms).
+- The engine's `onAct(act)` option is called whenever a one-shot starts, for
+  non-React hosts that want their own sounds or analytics.
 
 ## Menus
 

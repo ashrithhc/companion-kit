@@ -94,10 +94,13 @@ A look picks the avatar ("species") and its colours; the species decides how it 
 | Penguin | **Tuxedo**, **Iceberg** | walk / jump |
 | Dragon | **Soot**, **Crimson** | heavy flight; glide phase flaps + fire (+ `breatheFire` act) |
 | Cobra | **Olive**, **Sand** | crawl / slither (+ `hiss` act) |
+| Elephant | **Dusty**, **Rosy**, **Festival** | lumbering walk, trots on long trips; a calf follows (+ `spray`, `trumpet`, `stomp`) |
+| Bat | **Cave**, **Fruit** | jinking flight; hangs from high perches, lands caped on low ones |
 | Bob | **Ash**, **Field**, **Bob**, **Carl**, **Max** | walk / jump |
 | Assassin | **Shroud**, **Veil** | wind / tumble |
 | Lawyer hat | **Brief**, **Gavel** | wind / tip |
 | Guru | **Saffron**, **Dusk** | levitating |
+| Wizard | **Grey**, **Headmaster** | rides a smoke cloud (+ `staffFlare` act) |
 | Lantern | **Ember**, **Jade** | levitating, glowing |
 | Wind hat | **Tweed**, **Moss** | whipping through the wind with a tumble |
 | Paper plane | **Note**, **Sticky** | thrown, stalls, nose-dives |
