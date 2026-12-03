@@ -112,6 +112,23 @@ The owl rig ("Owlet") is a round owl with a heart-shaped facial disc, scalloped 
 
 Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
 
+## Keyboard shortcuts
+
+Default **Ctrl/Cmd+Shift+M** (`mod+shift+m`) focuses the primary companion and
+opens services the same way a click does. Opt out with `hotkey={false}`; mark
+the main host `primary` in a multi-avatar cast. Details: [docs/hotkeys.md](docs/hotkeys.md).
+
+```tsx
+<CompanionHost
+  primary
+  // hotkey="mod+shift+m" // default — omit to keep it
+  // hotkey={false}       // opt out
+  hotkeys={{ guide: 'mod+shift+g' }} // optional extras
+  onHotkey={() => openServices()}    // optional override
+  …
+/>
+```
+
 ## Acts and menus
 
 Map app events to animations and let pages add their own menu items:

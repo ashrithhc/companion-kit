@@ -14,19 +14,23 @@ menu, and prefs. The kit does not ship a cast wrapper; hosts compose hosts.
    `target` selectors or refs in the page.
 4. **Optional `className`** on the companion button for size / z-index (e.g.
    `.cp-cast-sm`). The button always keeps `cp-companion`.
+5. **Hotkeys:** mark the main guide `primary` so `mod+shift+m` opens it; give
+   helpers `hotkey={false}` or their own `hotkeys` map. See [hotkeys.md](hotkeys.md).
 
 ## Example
 
 ```tsx
 <>
-  {/* Main guide — kit home + top corner */}
-  <CompanionHost look="plum" prefsStore={guidePrefs} kitItems={['quiet', 'home', 'hide']} … />
+  {/* Main guide — kit home + top corner; owns the default hotkey */}
+  <CompanionHost primary look="plum" prefsStore={guidePrefs} kitItems={['quiet', 'home', 'hide']} … />
 
   {/* Section helper — custom rails only */}
   <CompanionHost
     look="monarch"
     prefsStore={butterflyPrefs}
     defaultPerches={false}
+    hotkey={false}
+    hotkeys={{ monarch: 'mod+shift+b' }}
     className="cp-cast-sm"
     perches={[
       { id: 'home', target: '#services-rail', home: true },
