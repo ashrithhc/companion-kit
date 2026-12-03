@@ -24,6 +24,7 @@ export { COMPANION_GREETINGS, COMPANION_LOOK_GREETINGS, speciesGreeting } from '
 
 export {
   CompanionAvatar,
+  CompanionFollowerRig,
   CompanionRig,
   ParrotRig,
   COMPANION_LOOK_DEFAULT,
@@ -35,7 +36,9 @@ export {
   type CompanionLook,
 } from './avatar.js';
 
-export { SPECIES_RIGS } from './rigs/index.js';
+export { FOLLOWER_RIGS, SPECIES_RIGS } from './rigs/index.js';
+
+export { COMPANION_SOUND_ACTS, playCompanionSound } from './sounds.js';
 
 export {
   CompanionHost,
@@ -88,6 +91,7 @@ export {
   COMPANION_PREFS_DEFAULTS,
   COMPANION_VIEWBOX,
   createCompanionCueBus,
+  createCompanionMemory,
   createCompanionPrefsStore,
   buildPortalRegistry,
   createDefaultPerchDefs,
@@ -105,6 +109,8 @@ export {
   type CompanionCorner,
   type CompanionCue,
   type CompanionCueBus,
+  type CompanionMemory,
+  type CompanionMemorySpot,
   type CompanionMotion,
   type CompanionPerch,
   type CompanionPerchDef,

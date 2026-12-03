@@ -22,15 +22,19 @@ export const COMPANION_GREETINGS: Record<SpeciesId, string> = {
   assassin: 'Point the mark.',
   lawyerHat: 'State your case.',
   penguin: 'Waddle with me?',
+  wizard: 'Ah, a traveller. Where shall we go?',
+  bat: 'Night shift ready. Where to?',
+  elephant: 'I never forget a path. Where to?',
 };
 
-/** Look-specific lines for human characters that share the bob species. */
+/** Look-specific lines (bob's office mates, the wizard's Headmaster look). */
 export const COMPANION_LOOK_GREETINGS: Partial<Record<CompanionLook, string>> = {
   ash: 'Hey — where to?',
   field: 'Field reporting. Where next?',
   bob: 'Bob here. What do you need?',
   carl: 'Peace — where are we headed?',
   max: 'Quick sync — where to?',
+  headmaster: 'Welcome back. What shall we learn today?',
 };
 
 /** `greeting` helper for CompanionHost: look line when set, else the avatar's line. */
