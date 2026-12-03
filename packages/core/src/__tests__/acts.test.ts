@@ -63,6 +63,19 @@ describe('companion controller', () => {
     assert.deepEqual(log[3], { type: 'portalTo', id: 'dock', then: 'breatheFire', dwellMs: undefined });
   });
 
+  it('forwards remember and recall', () => {
+    const c = createCompanionController();
+    const got: CompanionCommand[] = [];
+    c.subscribe((cmd) => got.push(cmd));
+    c.remember({ label: 'Invoices', href: '/invoices' });
+    c.recall();
+    assert.deepEqual(got, [{ type: 'remember', spot: { label: 'Invoices', href: '/invoices' } }, { type: 'recall' }]);
+  });
+
+  it('nods on recall by default', () => {
+    assert.equal(DEFAULT_COMPANION_ACTS.recall, 'nod');
+  });
+
   it('accepts breatheFire and hiss as one-shot acts', () => {
     assert.ok(ONE_SHOT_ACT_MS.breatheFire > 0);
     assert.ok(ONE_SHOT_ACT_MS.hiss > 0);

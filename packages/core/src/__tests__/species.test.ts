@@ -14,6 +14,7 @@ import {
   SPECIES_GROUPS,
   getSpecies,
   groupSpecies,
+  restFormFor,
 } from '../species.js';
 import { isCompanionAct, mergeCompanionActs, ONE_SHOT_ACTS } from '../acts.js';
 import { normalizeLook } from '../types.js';
@@ -91,11 +92,12 @@ describe('companion species', () => {
     assert.ok(Math.abs(sum - 1) < 1e-9);
   });
 
-  it('draws the dragon big and everyone else at kit size', () => {
+  it('draws the dragon and elephant big and everyone else at kit size', () => {
     assert.equal(speciesSize('dragon'), 1.6);
     assert.equal(speciesForLook('soot').size, 1.6);
+    assert.equal(speciesSize('elephant'), 1.35);
     for (const id of COMPANION_SPECIES_IDS) {
-      if (id !== 'dragon') assert.equal(speciesSize(id), 1, id);
+      if (id !== 'dragon' && id !== 'elephant') assert.equal(speciesSize(id), 1, id);
     }
     assert.equal(speciesSize('nope'), 1);
   });
@@ -145,6 +147,37 @@ describe('companion species', () => {
     assert.equal(locomotionFor(getSpecies('assassin'), at, { x: 0, y: 0 }), 'vanish');
     assert.equal(locomotionFor(getSpecies('butterfly'), at, { x: 0, y: 0 }), 'flutter');
     assert.equal(locomotionFor(getSpecies('dragon'), at, { x: 0, y: 0 }), 'heavy');
+    assert.equal(locomotionFor(getSpecies('wizard'), at, { x: 0, y: 0 }), 'cloud');
+    assert.equal(locomotionFor(getSpecies('bat'), at, { x: 0, y: 0 }), 'flit');
+    assert.equal(locomotionFor(getSpecies('elephant'), at, { x: 0, y: 0 }), 'lumber');
+  });
+
+  it('maps the wizard, bat and elephant looks', () => {
+    assert.equal(speciesForLook('grey').id, 'wizard');
+    assert.equal(speciesForLook('headmaster').id, 'wizard');
+    assert.equal(speciesForLook('cave').id, 'bat');
+    assert.equal(speciesForLook('fruit').id, 'bat');
+    for (const l of ['dusty', 'rosy', 'festival']) assert.equal(speciesForLook(l).id, 'elephant');
+    assert.equal(defaultLookFor('wizard'), 'grey');
+    assert.equal(signatureFor('wizard'), 'staffFlare');
+    assert.equal(signatureFor('bat'), 'capeFlare');
+    assert.equal(signatureFor('elephant'), 'spray');
+  });
+
+  it('gives the bat a hanging form up high and a caped one below', () => {
+    const bat = getSpecies('bat');
+    assert.deepEqual(restFormFor(bat, 100, 900), { id: 'hang', gripY: 30 });
+    assert.deepEqual(restFormFor(bat, 700, 900), { id: 'caped' });
+    assert.equal(restFormFor(getSpecies('parrot'), 100, 900), null);
+    assert.equal(restFormFor(bat, 100, 0)?.id, 'caped', 'no viewport: treat as low');
+  });
+
+  it('gives the elephant a trailing calf and nobody else a follower', () => {
+    for (const id of COMPANION_SPECIES_IDS) {
+      const f = COMPANION_SPECIES[id].follower;
+      if (id === 'elephant') assert.ok(f && f.id === 'calf' && f.delayMs > 0 && f.size < 1);
+      else assert.equal(f, undefined, id);
+    }
   });
 
   it('groups species in group order, dropping duplicates and empty groups', () => {

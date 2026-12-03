@@ -20,6 +20,9 @@ const ALL: Locomotion[] = [
   'vanish',
   'strut',
   'slide',
+  'cloud',
+  'flit',
+  'lumber',
 ];
 const home = { x: 1200, y: 760 };
 const top = { x: 1200, y: 128 };
@@ -162,6 +165,49 @@ describe('companion locomotion', () => {
     const ys = Array.from({ length: 21 }, (_, i) => plan.sample(to, i / 20).pos.y);
     assert.ok(new Set(ys.map((y) => Math.round(y))).size > 5);
     assert.ok(Math.min(...ys) < 760 - 20);
+  });
+
+  it('cloud gathers on the spot, rides above both perches, and thins on landing', () => {
+    const plan = planTrip('cloud', home, side, -1);
+    assert.deepEqual(plan.sample(side, 0.05).pos, home);
+    assert.equal(plan.sample(side, 0.05).phase, 'gather');
+    assert.equal(plan.sample(side, 0.5).phase, 'drift');
+    assert.ok(plan.sample(side, 0.5).pos.y < lerpY(home, side, 0.5) - 30, 'rides well above the line');
+    assert.deepEqual(plan.sample(side, 0.95).pos, side);
+    assert.equal(plan.sample(side, 0.95).phase, 'disperse');
+    for (let i = 0; i <= 20; i++) assert.equal(plan.sample(side, i / 20).flap, false);
+  });
+
+  it('flit jinks off the plain flight path and beats its wings throughout', () => {
+    const fly = planTrip('fly', home, side, -1);
+    const flit = planTrip('flit', home, side, -1);
+    assert.ok(flit.durationMs < fly.durationMs);
+    let maxOff = 0;
+    for (let i = 1; i < 20; i++) {
+      const t = i / 20;
+      const a = flit.sample(side, t);
+      assert.equal(a.flap, true);
+      assert.ok(a.phase === 'flit' || a.phase === 'flare');
+      const b = fly.sample(side, t);
+      maxOff = Math.max(maxOff, Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y));
+    }
+    assert.ok(maxOff > 6, `jink ${maxOff}`);
+  });
+
+  it('lumber takes small steps, and breaks into a trot only on long trips', () => {
+    const shortTo = { x: 900, y: 760 };
+    const short = planTrip('lumber', home, shortTo, -1);
+    for (let i = 0; i <= 40; i++) {
+      const s = short.sample(shortTo, i / 40);
+      assert.equal(s.phase, 'lumber');
+      assert.ok(s.pos.y >= 760 - 3.01, 'feet barely leave the ground');
+    }
+    const farTo = { x: 200, y: 760 };
+    const far = planTrip('lumber', home, farTo, -1);
+    assert.equal(far.sample(farTo, 0.3).phase, 'lumber');
+    assert.equal(far.sample(farTo, 0.75).phase, 'trot');
+    const lifts = Array.from({ length: 41 }, (_, i) => 760 - far.sample(farTo, 0.55 + (0.45 * i) / 40).pos.y);
+    assert.ok(Math.max(...lifts) > 10, 'the trot bounces');
   });
 });
 

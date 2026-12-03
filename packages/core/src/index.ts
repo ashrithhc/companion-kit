@@ -43,7 +43,19 @@ export {
   type TraitKind,
   type TripRule,
   type SpeciesId,
+  HIGH_PERCH_FRACTION,
+  restFormFor,
+  type FollowerSpec,
+  type RestForm,
 } from './species.js';
+
+export {
+  createCompanionMemory,
+  DEFAULT_MEMORY_MAX_AGE_MS,
+  type CompanionMemory,
+  type CompanionMemorySpot,
+  type MemoryStorage,
+} from './memory.js';
 
 export {
   PACE_PERIOD_MS,

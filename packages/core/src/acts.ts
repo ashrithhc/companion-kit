@@ -36,6 +36,18 @@ export type OneShotAct =
   | 'objection'
   /** Penguin: quick happy flipper flaps and a hop. */
   | 'happyFlap'
+  /** Wizard: staff raised, the knot blazes, smoke bursts outward (wand sparks for Headmaster). */
+  | 'staffFlare'
+  /** Bat: the cape sweeps wide and the eyes glare. */
+  | 'capeFlare'
+  /** Elephant: trunk up, a fountain of droplets that splash on the perch line. */
+  | 'spray'
+  /** Elephant: trunk up, ears flare, a trumpet blast. */
+  | 'trumpet'
+  /** Elephant: rears and stomps; a ground ripple (and, with `touchPage`, the perch jiggles). */
+  | 'stomp'
+  /** Elephant: holds up a note card: "you left off here" (see the `recall` event). */
+  | 'recall'
   /** The species' own signature move (`CompanionSpecies.signature`). */
   | 'signature';
 
@@ -68,6 +80,12 @@ export const ONE_SHOT_ACT_MS: Record<OneShotAct, number> = {
   gavel: 1000,
   objection: 1200,
   happyFlap: 900,
+  staffFlare: 1300,
+  capeFlare: 1000,
+  spray: 1600,
+  trumpet: 1300,
+  stomp: 900,
+  recall: 2600,
   // Resolved to the species' signature act before playing; never shown itself.
   signature: 1100,
 };
@@ -95,6 +113,7 @@ export function isCompanionAct(value: unknown): value is CompanionAct {
  * - cue:     a cue bubble appears
  * - route:   the host's `pathname` changes
  * - typing:  the user types into the ask bar
+ * - recall:  the companion recalls where the user left off (`memory`, see the host docs)
  */
 export type CompanionActEvent =
   | 'click'
@@ -106,7 +125,8 @@ export type CompanionActEvent =
   | 'idle'
   | 'cue'
   | 'route'
-  | 'typing';
+  | 'typing'
+  | 'recall';
 
 export const COMPANION_ACT_EVENTS: CompanionActEvent[] = [
   'click',
@@ -119,6 +139,7 @@ export const COMPANION_ACT_EVENTS: CompanionActEvent[] = [
   'cue',
   'route',
   'typing',
+  'recall',
 ];
 
 /**
@@ -145,6 +166,7 @@ export const DEFAULT_COMPANION_ACTS: Record<CompanionActEvent, ActCue> = {
   cue: 'react',
   route: 'none',
   typing: 'listen',
+  recall: 'nod',
 };
 
 /**

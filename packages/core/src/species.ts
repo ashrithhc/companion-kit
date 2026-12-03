@@ -25,6 +25,9 @@ import type { CompanionLook } from './types.js';
  * - vanish:   smoke puff, gone, reappear at the destination (assassin)
  * - strut:    walk with low steps and no jumps (peacock, short trips)
  * - slide:    belly slide across flat ground (penguin)
+ * - cloud:    smoke gathers into a cloud, rides it across, it thins on landing (wizard)
+ * - flit:     flight with fast shallow beats and sharp side-to-side jinks (bat)
+ * - lumber:   heavy four-legged steps; long trips break into a bouncy trot (elephant)
  */
 export type Locomotion =
   | 'fly'
@@ -41,7 +44,10 @@ export type Locomotion =
   | 'flutter'
   | 'vanish'
   | 'strut'
-  | 'slide';
+  | 'slide'
+  | 'cloud'
+  | 'flit'
+  | 'lumber';
 
 export type SpeciesId =
   | 'parrot'
@@ -62,7 +68,10 @@ export type SpeciesId =
   | 'dragon'
   | 'assassin'
   | 'lawyerHat'
-  | 'penguin';
+  | 'penguin'
+  | 'wizard'
+  | 'bat'
+  | 'elephant';
 
 /**
  * Click reactions. The first three are the original bird set; the rest belong
@@ -116,6 +125,27 @@ export type TripRule = {
   maxRise?: number;
 };
 
+/**
+ * A body the rig switches to while settled (`data-form` on the companion), e.g.
+ * the bat's caped figure. `gripY` is the viewBox y that sits on the perch point
+ * (default: the feet, 88); a hanging pose grips higher and dangles below.
+ */
+export type RestForm = { id: string; gripY?: number };
+
+/**
+ * A small companion that trails this one on every trip (the elephant's calf).
+ * The host renders it; the engine walks it `delayMs` behind on the same path.
+ */
+export type FollowerSpec = {
+  id: string;
+  /** How far behind on the path, in ms. */
+  delayMs: number;
+  /** Rest gap behind the leader, in px at size 1. */
+  gap: number;
+  /** Draw size relative to the default companion. */
+  size: number;
+};
+
 /** One idle pulse: class added to the companion for `ms`, picked by `weight`. */
 export type IdlePulse = { cls: string; ms: number; weight: number; double?: boolean };
 
@@ -145,6 +175,13 @@ export type CompanionSpecies = {
   tripRules?: TripRule[];
   /** Signature traits, for docs and pickers. */
   traits?: SpeciesTrait[];
+  /**
+   * Bodies shown while settled, by perch height: `high` for perches in the top
+   * third of the viewport, `low` for the rest. Trips and pacing use the base art.
+   */
+  restForms?: { high?: RestForm; low?: RestForm };
+  /** A trailing companion (see FollowerSpec). */
+  follower?: FollowerSpec;
 };
 
 const BIRD_IDLE: IdlePulse[] = [
@@ -558,6 +595,93 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
       { id: 'happyFlap', label: 'Happy flap', kind: 'act' },
     ],
   },
+  wizard: {
+    id: 'wizard',
+    label: 'Wizard',
+    group: 'characters',
+    locomotion: 'cloud',
+    upright: true,
+    looks: [
+      { id: 'grey', label: 'Grey' },
+      { id: 'headmaster', label: 'Headmaster' },
+    ],
+    idle: [
+      ...blink(0.28),
+      { cls: 'cp-pipe', ms: 2200, weight: 0.24 },
+      { cls: 'cp-staff-tap', ms: 800, weight: 0.2 },
+      { cls: 'cp-beard', ms: 1600, weight: 0.16 },
+      { cls: 'cp-sway', ms: 1800, weight: 0.12 },
+    ],
+    reactions: ['staffFlare', 'glow', 'startle'],
+    signature: 'staffFlare',
+    cues: { success: 'staffFlare', busy: 'work' },
+    traits: [
+      { id: 'cloud', label: 'Rides a smoke cloud', kind: 'locomotion' },
+      { id: 'staffFlare', label: 'Staff flare', kind: 'act' },
+      { id: 'pipe', label: 'Pipe smoke rings', kind: 'idle' },
+      { id: 'mist', label: 'Smoke curls round his feet', kind: 'idle' },
+      { id: 'book', label: 'Reads a floating book while busy', kind: 'cue' },
+    ],
+  },
+  bat: {
+    id: 'bat',
+    label: 'Bat',
+    group: 'creatures',
+    locomotion: 'flit',
+    looks: [
+      { id: 'cave', label: 'Cave' },
+      { id: 'fruit', label: 'Fruit' },
+    ],
+    idle: [
+      ...blink(0.3),
+      { cls: 'cp-peek', ms: 1400, weight: 0.22 },
+      { cls: 'cp-stretch', ms: 1300, weight: 0.2 },
+      { cls: 'cp-shiver', ms: 600, weight: 0.12 },
+      { cls: 'cp-sway', ms: 1800, weight: 0.16 },
+    ],
+    reactions: ['capeFlare', 'startle', 'flap'],
+    signature: 'capeFlare',
+    cues: { success: 'capeFlare' },
+    restForms: { high: { id: 'hang', gripY: 30 }, low: { id: 'caped' } },
+    traits: [
+      { id: 'flit', label: 'Jinking flight', kind: 'locomotion' },
+      { id: 'hang', label: 'Hangs upside down from high perches', kind: 'locomotion' },
+      { id: 'caped', label: 'Lands as a caped figure', kind: 'locomotion' },
+      { id: 'capeFlare', label: 'Cape flare', kind: 'act' },
+    ],
+  },
+  elephant: {
+    id: 'elephant',
+    label: 'Elephant',
+    group: 'creatures',
+    locomotion: 'lumber',
+    size: 1.35,
+    looks: [
+      { id: 'dusty', label: 'Dusty' },
+      { id: 'rosy', label: 'Rosy' },
+      { id: 'festival', label: 'Festival' },
+    ],
+    idle: [
+      ...blink(0.26),
+      { cls: 'cp-ear-fan', ms: 1400, weight: 0.26 },
+      { cls: 'cp-trunk-sway', ms: 1800, weight: 0.22 },
+      { cls: 'cp-flick', ms: 480, weight: 0.12 },
+      { cls: 'cp-shuffle', ms: 900, weight: 0.14 },
+    ],
+    reactions: ['spray', 'trumpet', 'stomp'],
+    signature: 'spray',
+    cues: { success: 'trumpet', error: 'stomp', recall: 'recall' },
+    follower: { id: 'calf', delayMs: 420, gap: 34, size: 0.5 },
+    traits: [
+      { id: 'lumber', label: 'Lumbers, then trots on long trips', kind: 'locomotion' },
+      { id: 'spray', label: 'Trunk spray', kind: 'act' },
+      { id: 'trumpet', label: 'Trumpet', kind: 'act' },
+      { id: 'stomp', label: 'Stomp (can jiggle the perch)', kind: 'act' },
+      { id: 'calf', label: 'A calf follows along', kind: 'locomotion' },
+      { id: 'recall', label: 'Never forgets where you left off', kind: 'cue' },
+      { id: 'earFan', label: 'Ear fan', kind: 'idle' },
+    ],
+  },
 };
 
 /** Species in picker order, grouped (birds, creatures, characters, objects). */
@@ -571,12 +695,15 @@ export const COMPANION_SPECIES_IDS: SpeciesId[] = [
   'penguin',
   'butterfly',
   'dragon',
+  'elephant',
+  'bat',
   'cobra',
   'spider',
   'bob',
   'assassin',
   'lawyerHat',
   'guru',
+  'wizard',
   'lantern',
   'hat',
   'plane',
@@ -612,6 +739,21 @@ export function speciesSize(id: SpeciesId | string): number {
 /** The species' signature act (`cheer` when it has none). */
 export function signatureFor(id: SpeciesId | string): Exclude<OneShotAct, 'signature'> {
   return getSpecies(id).signature ?? 'cheer';
+}
+
+/** Perches whose point sits above this fraction of the viewport height count as high. */
+export const HIGH_PERCH_FRACTION = 1 / 3;
+
+/** The rest form for a perch at screen y `perchY` (null: the base art). */
+export function restFormFor(
+  species: CompanionSpecies,
+  perchY: number,
+  viewportHeight: number,
+): RestForm | null {
+  const forms = species.restForms;
+  if (!forms) return null;
+  const high = viewportHeight > 0 && perchY < viewportHeight * HIGH_PERCH_FRACTION;
+  return (high ? forms.high : forms.low) ?? null;
 }
 
 /** Locomotion for one trip: the first matching trip rule, else the species default. */
