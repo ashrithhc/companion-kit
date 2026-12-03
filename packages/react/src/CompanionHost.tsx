@@ -713,9 +713,16 @@ export function CompanionHost({
   // Page actions can change while the menu is open.
   useEffect(() => registry.subscribe(() => setRegistryTick((n) => n + 1)), [registry]);
 
+  // Drop stale rows when the path changes (even while the menu is closed).
+  useEffect(() => {
+    setItems([]);
+  }, [pathname]);
+
   // Resolve menu items when the menu opens (and when page actions / path change).
   useEffect(() => {
     if (!open) return;
+    let live = true;
+    setItems(null);
     const { getMenuItems: g, actionProvider: a, getServices: gs, menuContext: data } =
       providersRef.current;
     const ctx: CompanionMenuContext = { mode, pathname, species, look, data };
@@ -724,23 +731,24 @@ export function CompanionHost({
     const servicesRes = resolveServices(gs, ctx);
 
     const finish = (places: CompanionMenuItem[], services: CompanionMenuItem[]) => {
-      setItems([...page, ...services, ...places]);
+      if (!live) return;
+      setItems([...page, ...servicesToMenuItems(services), ...places]);
     };
 
     const placesReady = Array.isArray(placesRes);
     const servicesReady = Array.isArray(servicesRes);
     if (placesReady && servicesReady) {
-      finish(placesRes, servicesToMenuItems(servicesRes));
-      return;
+      finish(placesRes, servicesRes);
+      return () => {
+        live = false;
+      };
     }
 
-    let live = true;
-    setItems(null);
     Promise.all([
       placesReady ? Promise.resolve(placesRes) : placesRes,
       servicesReady ? Promise.resolve(servicesRes) : servicesRes,
     ]).then(
-      ([places, services]) => live && finish(places, servicesToMenuItems(services)),
+      ([places, services]) => finish(places, services),
       () => live && setItems(page),
     );
     return () => {
