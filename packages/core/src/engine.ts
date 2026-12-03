@@ -210,6 +210,8 @@ export class CompanionEngine {
   private trail: { t: number; x: number; y: number }[] = [];
   private followRaf = 0;
   private followAt: Point | null = null;
+  /** False until the constructor has placed the companion (no trail from the origin). */
+  private placed = false;
 
   constructor(els: EngineElements, opts: Options) {
     const normalized = normalizeElements(els);
@@ -236,6 +238,8 @@ export class CompanionEngine {
     window.addEventListener('scroll', this.snap, { passive: true });
     window.addEventListener('pointermove', this.onPointer, { passive: true });
     document.addEventListener('visibilitychange', this.onVisibility);
+    this.placed = true;
+    this.applyRestForm(false);
     this.snap();
     this.applyMotion();
   }
@@ -718,11 +722,15 @@ export class CompanionEngine {
   /** Record where the follower should be (behind the leader) and keep it moving. */
   private pushTrail(x: number, y: number) {
     const spec = this.species.follower;
-    if (!spec || !this.follower) return;
+    if (!spec || !this.follower || !this.placed) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     // gap is in px at size 1 (a 77 px tall box); art faces left at flip > 0, so "behind" is to the right.
     const scale = this.bird.offsetHeight / 77 || 1;
-    const behind = (this.flip >= 0 ? 1 : -1) * spec.gap * scale;
+    let behind = (this.flip >= 0 ? 1 : -1) * spec.gap * scale;
+    // At a screen edge (the home corner) there is no room behind: stand on the other side.
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const half = (this.follower.offsetWidth || 0) / 2 + EDGE_PX;
+    if (vw > 0 && (x + behind < half || x + behind > vw - half)) behind = -behind;
     this.trail.push({ t: now, x: x + behind, y });
     const keep = now - spec.delayMs - 1500;
     while (this.trail.length > 2 && this.trail[1]!.t < keep) this.trail.shift();
