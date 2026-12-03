@@ -147,7 +147,8 @@ the user was and point back to it on their next visit:
 companion.remember({ label: 'Q3 report', href: '/reports/q3', target: '#q3' });
 ```
 
-- Menu picks are remembered automatically (label + href); call
+- Menu picks that go somewhere (items with an `href`) are remembered
+  automatically; call
   `controller.remember(spot)` for anything else. Only the last spot is kept,
   in localStorage under `<prefs key>.memory` (or pass your own
   `createCompanionMemory({ key })`). Nothing leaves the browser.
@@ -155,6 +156,8 @@ companion.remember({ label: 'Q3 report', href: '/reports/q3', target: '#q3' });
   is not the current `pathname`, a bubble says "You left off at …" (a link when
   there is an `href`) and the `recall` cue plays. If `target` matches an element
   on the page, the companion travels there first and plays the act on arrival.
+  It fires once per browser session for a given spot, and the bubble waits
+  while a host `cueText` bubble is showing.
 - `controller.recall()` does the same on demand.
 - The elephant answers with its note card; other avatars nod (kit default).
 
