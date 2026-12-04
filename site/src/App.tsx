@@ -130,11 +130,10 @@ export function App() {
 
         <section className="demo" id="demo" aria-labelledby="demo-heading">
           <div className="demo-copy">
-            <h2 id="demo-heading">Live cast</h2>
+            <h2 id="demo-heading">Companions</h2>
             <p>
-              Seven real <code>CompanionHost</code> mounts share one stage. Primary is Gandalf (wizard) —
-              press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> to open him. The elephant
-              brings a calf follower.
+              Gandalf leads the cast. Click any companion for its menu — the elephant brings a calf
+              along.
             </p>
           </div>
 
@@ -160,10 +159,7 @@ export function App() {
           <ul className="cast-legend">
             {CAST.map((m) => (
               <li key={m.id}>
-                <span className="cast-name">
-                  {m.name}
-                  {m.primary ? ' · primary' : ''}
-                </span>
+                <span className="cast-name">{m.name}</span>
                 <span className="cast-note">{m.note}</span>
               </li>
             ))}
