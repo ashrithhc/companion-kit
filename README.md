@@ -10,22 +10,29 @@ Extracted from [ParrotMail](https://github.com/ashrithhc/ParrotMail) (`web/lib/c
 |---|---|
 | [`@ashrithhc/companion-core`](packages/core) | Flight maths, `CompanionEngine`, prefs store, hide-route helpers, CSS |
 | [`@ashrithhc/companion-react`](packages/react) | `CompanionHost`, SVG rig / avatar, settings section, dialogue stub |
-| [`site/`](site) | Static Vite showcase (seven live companions) for project GitHub Pages |
+| [`site/`](site) | Project Pages: README docs at `/` + live cast at `/demo/` |
 
-## Live showcase (GitHub Pages)
+## Project Pages (docs + demo)
 
-Project Pages URL once enabled: [https://ashrithhc.github.io/companion-kit/](https://ashrithhc.github.io/companion-kit/)
+Once enabled, project Pages serves two routes from [`site/`](site):
 
-The [`site/`](site) app builds with Vite `base: '/companion-kit/'` and mounts seven real `CompanionHost` avatars on one stage — primary **Gandalf** (wizard / grey), plus Leaf parrot, Soot dragon, Dusty elephant (+ calf), Night owlet, Plum spider, and Ash Bob. Deploy is GitHub Actions → Pages artifact (`.github/workflows/pages.yml` on `main`).
+| URL | Content |
+|---|---|
+| [https://ashrithhc.github.io/companion-kit/](https://ashrithhc.github.io/companion-kit/) | This README, rendered as the docs home (**Try it** → demo) |
+| [https://ashrithhc.github.io/companion-kit/demo/](https://ashrithhc.github.io/companion-kit/demo/) | Live cast — primary **Gandalf** (wizard / grey), Leaf parrot, Soot dragon, Dusty elephant (+ calf), Night owlet, Plum spider, Ash Bob |
 
-**Enable once (manual):** GitHub → repo **Settings** → **Pages** → **Build and deployment** → Source: **GitHub Actions**. Do not flip this via API unless asked. After that, a push to `main` (or **Actions** → *Deploy GitHub Pages* → Run workflow) publishes `site/dist`.
+Build: Vite demo uses `base: '/companion-kit/demo/'` → `site/dist/demo/`; `site/scripts/build-docs.mjs` writes `site/dist/index.html` from this README. Deploy is GitHub Actions → Pages artifact (`.github/workflows/pages.yml` on `main`, path `site/dist`).
+
+**Enable once (manual):** GitHub → repo **Settings** → **Pages** → **Build and deployment** → Source: **GitHub Actions**. Do not flip this via API unless asked. After that, a push to `main` (or **Actions** → *Deploy GitHub Pages* → Run workflow) publishes both routes.
 
 Local preview:
 
 ```bash
 npm run build:site
-npm run preview -w companion-kit-site
-# or: npm run dev -w companion-kit-site
+# docs + demo artifact:
+python3 -m http.server 4173 --directory site/dist
+# then open http://127.0.0.1:4173/ and http://127.0.0.1:4173/demo/
+# demo-only hot reload: npm run dev -w companion-kit-site
 ```
 
 ## Install

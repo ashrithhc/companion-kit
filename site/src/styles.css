@@ -131,6 +131,12 @@ a {
   text-decoration: none;
 }
 
+.topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .topbar-link {
   font-size: 0.9rem;
   font-weight: 500;
@@ -200,6 +206,17 @@ a {
 .cta:hover {
   background: var(--ember-soft);
   transform: translateY(-1px);
+}
+
+.cta-secondary {
+  background: transparent;
+  color: var(--foam);
+  border: 1px solid var(--line);
+}
+
+.cta-secondary:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--foam);
 }
 
 .demo {

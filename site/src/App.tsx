@@ -10,6 +10,7 @@ import {
 import { useMemo } from 'react';
 
 const REPO = 'https://github.com/ashrithhc/companion-kit';
+const DOCS = '/companion-kit/';
 
 type CastId = 'gandalf' | 'parrot' | 'dragon' | 'elephant' | 'owl' | 'spider' | 'bob';
 
@@ -105,12 +106,17 @@ export function App() {
       </div>
 
       <header className="topbar">
-        <a className="topbar-brand" href="#top">
+        <a className="topbar-brand" href={DOCS}>
           companion-kit
         </a>
-        <a className="topbar-link" href={REPO} target="_blank" rel="noreferrer">
-          GitHub
-        </a>
+        <nav className="topbar-nav">
+          <a className="topbar-link" href={DOCS}>
+            Docs
+          </a>
+          <a className="topbar-link" href={REPO} target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+        </nav>
       </header>
 
       <main>
@@ -122,6 +128,9 @@ export function App() {
             ready to drop into any React host.
           </p>
           <div className="cta-row">
+            <a className="cta cta-secondary" href={DOCS}>
+              Docs
+            </a>
             <a className="cta" href={REPO} target="_blank" rel="noreferrer">
               View on GitHub
             </a>
