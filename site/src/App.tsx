@@ -1,4 +1,5 @@
 import {
+  type CompanionController,
   type CompanionLook,
   type CompanionMenuItem,
   CompanionHost,
@@ -7,31 +8,90 @@ import {
   createCompanionPrefsStore,
   speciesGreeting,
 } from '@ashrithhc/companion-react';
-import { useMemo } from 'react';
+import { useState } from 'react';
 
 const REPO = 'https://github.com/ashrithhc/companion-kit';
 const DOCS = '/companion-kit/';
+const INSTALL = 'npm i @ashrithhc/companion-core @ashrithhc/companion-react';
 
-type CastId = 'gandalf' | 'parrot' | 'dragon' | 'elephant' | 'owl' | 'spider' | 'bob';
+type CastId = 'gandalf' | 'parrot' | 'owl' | 'spider' | 'bob' | 'dragon' | 'elephant';
 
 type CastMember = {
   id: CastId;
   name: string;
   look: CompanionLook;
-  note: string;
+  /** How it gets around, in a few words. */
+  moves: string;
+  blurb: string;
+  /** Button label for the species' signature act. */
+  act: string;
   primary?: boolean;
   className?: string;
 };
 
-/** Seven live hosts — Gandalf (wizard / grey) is primary. */
+/** Order matches the grid: Gandalf's big tile first, the two large animals last. */
 const CAST: readonly CastMember[] = [
-  { id: 'gandalf', name: 'Gandalf', look: 'grey', note: 'Wizard · cloud ride', primary: true },
-  { id: 'parrot', name: 'Parrot', look: 'leaf', note: 'Leaf · flying' },
-  { id: 'dragon', name: 'Dragon', look: 'soot', note: 'Soot · heavy flight', className: 'cp-cast-lg' },
-  { id: 'elephant', name: 'Elephant', look: 'dusty', note: 'Dusty · calf follows', className: 'cp-cast-lg' },
-  { id: 'owl', name: 'Owlet', look: 'night', note: 'Night · flying' },
-  { id: 'spider', name: 'Spider', look: 'plum', note: 'Plum · rappel' },
-  { id: 'bob', name: 'Bob', look: 'ash', note: 'Ash · walk / jump' },
+  {
+    id: 'gandalf',
+    name: 'Gandalf',
+    look: 'grey',
+    moves: 'Rides a cloud',
+    blurb:
+      'The lead guide. He drifts between perches on a small cloud, greets you when you arrive, and lights his staff when a task finishes.',
+    act: 'Flare the staff',
+    primary: true,
+    className: 'cp-cast-hero',
+  },
+  {
+    id: 'parrot',
+    name: 'Parrot',
+    look: 'leaf',
+    moves: 'Flies',
+    blurb: 'Quick and chatty. Takes the shortest line to wherever it is needed.',
+    act: 'Cheer',
+  },
+  {
+    id: 'owl',
+    name: 'Owlet',
+    look: 'night',
+    moves: 'Flies',
+    blurb: 'Prefers high perches and quiet pages. Blinks a lot.',
+    act: 'Cheer',
+  },
+  {
+    id: 'spider',
+    name: 'Spider',
+    look: 'plum',
+    moves: 'Rappels on a thread',
+    blurb: 'Never flies. Drops down on silk and climbs back up.',
+    act: 'Cheer',
+  },
+  {
+    id: 'bob',
+    name: 'Bob',
+    look: 'ash',
+    moves: 'Walks and jumps',
+    blurb: 'A small, steady helper who gives a thumbs up when things go right.',
+    act: 'Thumbs up',
+  },
+  {
+    id: 'dragon',
+    name: 'Dragon',
+    look: 'soot',
+    moves: 'Heavy flight',
+    blurb: 'Big wings, slow turns, and a short burst of fire on request.',
+    act: 'Breathe fire',
+    className: 'cp-cast-lg',
+  },
+  {
+    id: 'elephant',
+    name: 'Elephant',
+    look: 'dusty',
+    moves: 'Walks, calf follows',
+    blurb: 'Plods from perch to perch with a calf close behind. Sprays water when cheered on.',
+    act: 'Spray',
+    className: 'cp-cast-lg',
+  },
 ];
 
 const prefs = Object.fromEntries(
@@ -44,8 +104,20 @@ const prefs = Object.fromEntries(
   ]),
 ) as Record<CastId, ReturnType<typeof createCompanionPrefsStore>>;
 
-const dragonCtl = createCompanionController();
-const wizardCtl = createCompanionController();
+const controllers = Object.fromEntries(
+  CAST.map((m) => [m.id, createCompanionController()]),
+) as Record<CastId, CompanionController>;
+
+/** Each companion only perches inside its own tile. */
+const perches = Object.fromEntries(
+  CAST.map((m) => [
+    m.id,
+    [
+      { id: 'home', target: `#perch-${m.id}-home`, home: true as const },
+      { id: 'visit', target: `#perch-${m.id}-visit`, restMs: { min: 2_800, max: 5_200 } },
+    ],
+  ]),
+) as Record<CastId, { id: string; target: string; home?: true }[]>;
 
 function openRepo() {
   window.open(REPO, '_blank', 'noopener,noreferrer');
@@ -60,116 +132,101 @@ function navigate(href: string) {
 }
 
 function menuFor(m: CastMember): CompanionMenuItem[] {
-  const items: CompanionMenuItem[] = [
+  return [
+    {
+      id: 'signature',
+      label: m.act,
+      kind: 'action',
+      onSelect: () => controllers[m.id].play('signature'),
+    },
+    { href: DOCS, label: 'Read the docs', onSelect: () => (window.location.href = DOCS) },
     { href: REPO, label: 'Open repository', onSelect: openRepo },
-    { href: '#demo', label: 'Stay on stage' },
   ];
-  if (m.id === 'dragon') {
-    items.push({
-      id: 'breathe',
-      label: 'Breathe fire',
-      kind: 'action',
-      onSelect: () => dragonCtl.play('breatheFire'),
-    });
-  }
-  if (m.id === 'gandalf') {
-    items.push({
-      id: 'flare',
-      label: 'Staff flare',
-      kind: 'action',
-      onSelect: () => wizardCtl.play('staffFlare'),
-    });
-  }
-  return items;
 }
 
-function stagePerches(id: CastId) {
-  return [
-    { id: 'home', target: `#rail-${id}-home`, home: true as const },
-    { id: 'visit', target: `#rail-${id}-visit`, restMs: { min: 2_400, max: 4_800 } },
-  ];
+function InstallLine() {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(INSTALL);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="install">
+      <code>{INSTALL}</code>
+      <button type="button" className="install-copy" onClick={copy}>
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  );
 }
 
 export function App() {
-  const perches = useMemo(() => {
-    const map = {} as Record<CastId, ReturnType<typeof stagePerches>>;
-    for (const m of CAST) map[m.id] = stagePerches(m.id);
-    return map;
-  }, []);
-
   return (
     <div className="page">
-      <div className="atmosphere" aria-hidden="true">
-        <div className="mist mist-a" />
-        <div className="mist mist-b" />
-        <div className="grain" />
-      </div>
-
       <header className="topbar">
-        <a className="topbar-brand" href={DOCS}>
+        <a className="wordmark" href={DOCS}>
           companion-kit
         </a>
-        <nav className="topbar-nav">
-          <a className="topbar-link" href={DOCS}>
-            Docs
-          </a>
-          <a className="topbar-link" href={REPO} target="_blank" rel="noreferrer">
+        <nav className="topnav" aria-label="Site">
+          <a href={DOCS}>Docs</a>
+          <a href={REPO} target="_blank" rel="noreferrer">
             GitHub
           </a>
         </nav>
       </header>
 
       <main>
-        <section className="hero" id="top">
-          <p className="brand">companion-kit</p>
-          <h1>Corner guides that fly, perch, and talk in your app’s voice.</h1>
-          <p className="lede">
-            A reusable companion framework — flight engine, SVG looks, and an injectable action menu —
-            ready to drop into any React host.
-          </p>
-          <div className="cta-row">
-            <a className="cta cta-secondary" href={DOCS}>
-              Docs
-            </a>
-            <a className="cta" href={REPO} target="_blank" rel="noreferrer">
-              View on GitHub
-            </a>
+        <section className="hero">
+          <h1>Little guides that live in the corner of your app.</h1>
+          <div className="hero-side">
+            <p className="lede">
+              companion-kit gives a React app a small animated character. It flies or walks
+              between spots on the page, reacts when clicked, and opens a menu you fill with your
+              own actions.
+            </p>
+            <InstallLine />
+            <div className="hero-links">
+              <a className="btn btn-solid" href={DOCS}>
+                Read the docs
+              </a>
+              <a className="btn" href={REPO} target="_blank" rel="noreferrer">
+                View source
+              </a>
+            </div>
           </div>
         </section>
 
-        <section className="demo" id="demo" aria-labelledby="demo-heading">
-          <div className="demo-copy">
-            <h2 id="demo-heading">Companions</h2>
+        <section className="cast" id="cast" aria-labelledby="cast-heading">
+          <div className="cast-head">
+            <h2 id="cast-heading">Meet the cast</h2>
             <p>
-              Gandalf leads the cast. Click any companion for its menu — the elephant brings a calf
-              along.
+              Every companion below is live. Watch them move around their own space, click one to
+              open its menu, or use the button to see its signature move.
             </p>
           </div>
 
-          <div className="stage-arena" aria-label="Companion stage">
+          <ul className="grid">
             {CAST.map((m) => (
-              <span
-                key={`${m.id}-home`}
-                className={`cp-rail rail-${m.id}-home`}
-                id={`rail-${m.id}-home`}
-                aria-hidden="true"
-              />
-            ))}
-            {CAST.map((m) => (
-              <span
-                key={`${m.id}-visit`}
-                className={`cp-rail rail-${m.id}-visit`}
-                id={`rail-${m.id}-visit`}
-                aria-hidden="true"
-              />
-            ))}
-          </div>
-
-          <ul className="cast-legend">
-            {CAST.map((m) => (
-              <li key={m.id}>
-                <span className="cast-name">{m.name}</span>
-                <span className="cast-note">{m.note}</span>
+              <li key={m.id} className={`tile tile-${m.id}`}>
+                <span className="perch perch-visit" id={`perch-${m.id}-visit`} aria-hidden="true" />
+                <span className="perch perch-home" id={`perch-${m.id}-home`} aria-hidden="true" />
+                <div className="tile-text">
+                  <p className="tile-moves">{m.moves}</p>
+                  <h3>{m.name}</h3>
+                  <p className="tile-blurb">{m.blurb}</p>
+                </div>
+                <button
+                  type="button"
+                  className="tile-act"
+                  onClick={() => controllers[m.id].play('signature')}
+                >
+                  {m.act}
+                </button>
               </li>
             ))}
           </ul>
@@ -180,11 +237,38 @@ export function App() {
             ))}
           </div>
         </section>
+
+        <section className="how" aria-labelledby="how-heading">
+          <h2 id="how-heading">What you get</h2>
+          <dl>
+            <div>
+              <dt>A flight engine</dt>
+              <dd>
+                Point it at elements on your page. It plans the trip, lands on the target, and
+                comes home when the user scrolls away.
+              </dd>
+            </div>
+            <div>
+              <dt>Looks you can swap</dt>
+              <dd>
+                Every character is plain SVG with colour themes. Users pick one and the choice
+                is saved for their next visit.
+              </dd>
+            </div>
+            <div>
+              <dt>A menu you control</dt>
+              <dd>
+                Pass in your own links and actions. The companion shows them in a tidy popover
+                with quiet, home, and hide built in.
+              </dd>
+            </div>
+          </dl>
+        </section>
       </main>
 
       <footer className="footer">
         <p>
-          MIT · <a href={REPO}>ashrithhc/companion-kit</a>
+          MIT licensed. Source on <a href={REPO}>GitHub</a>.
         </p>
       </footer>
 
@@ -194,7 +278,7 @@ export function App() {
           primary={m.primary}
           look={m.look}
           prefsStore={prefs[m.id]}
-          controller={m.id === 'dragon' ? dragonCtl : m.id === 'gandalf' ? wizardCtl : undefined}
+          controller={controllers[m.id]}
           defaultPerches={false}
           hotkey={m.primary ? undefined : false}
           perches={perches[m.id]}
@@ -203,7 +287,7 @@ export function App() {
           greeting={speciesGreeting}
           kitItems={['quiet', 'home', 'hide']}
           menuLayout="sections"
-          menuOverview={`${m.name} — ${m.note}.`}
+          menuOverview={`${m.name}. ${m.moves}.`}
           getMenuItems={() => menuFor(m)}
           onNavigate={navigate}
           acts={{ click: 'menu+react' }}
