@@ -54,7 +54,7 @@ export function CompanionSettingsSection({
   className = 'cp-settings',
   title = 'Companion',
   description = 'A small guide in the corner with shortcuts. Saved in this browser for now.',
-  /** Restrict look picker (e.g. OWL_LOOKS for Bhavishya). Defaults to the bird looks. */
+  /** Restrict look picker (e.g. OWL_LOOKS for owl hosts). Defaults to the bird looks. */
   looks = COMPANION_LOOKS,
   /**
    * Offer these avatars (e.g. COMPANION_SPECIES_IDS). When set, Settings shows

@@ -116,7 +116,7 @@ export type CompanionHostProps = {
    * `createHideRouteMatcher` / `isCompanionHiddenRoute` in the host.
    */
   hidden?: boolean;
-  /** Badge on the bird (e.g. waiting errands). */
+  /** Badge on the bird (e.g. unread or waiting count). */
   waitingCount?: number;
   /**
    * Force a look (e.g. guests always Leaf). When omitted, prefs.look is used.
@@ -160,8 +160,8 @@ export type CompanionHostProps = {
   /** Label for the hide action at the bottom of the menu. */
   hideLabel?: string;
   /**
-   * Short page overview shown above menu items when the panel is open
-   * (Bhavishya engage expand). Plain text; host owns i18n.
+   * Short page overview shown above menu items when the panel is open.
+   * Plain text; host owns i18n.
    */
   menuOverview?: string | null;
   /** Optional cue bubble text; when set, shown near the perch until cleared by host/TTL UI. */
@@ -1146,7 +1146,7 @@ export function CompanionHost({
   );
 }
 
-/** @deprecated Prefer CompanionHost — kept for ParrotMail migration naming. */
+/** @deprecated Prefer CompanionHost — alias kept for older call sites. */
 export const CompanionParrot = CompanionHost;
 
 /** Helper to build a product-scoped prefs store. */

@@ -56,8 +56,8 @@ function browserStorage(): PrefsStorage | null {
 
 /**
  * Create a prefs store. Hosts should pick a product-scoped `key`
- * (e.g. `parrotmail.companion`) so multiple apps don't collide.
- * Pass `defaults` to override kit defaults (e.g. Bhavishya `{ look: 'night', motion: 'calm' }`).
+ * (e.g. `myapp.companion`) so multiple apps don't collide.
+ * Pass `defaults` to override kit defaults (e.g. `{ look: 'night', motion: 'calm' }`).
  */
 export function createCompanionPrefsStore(options?: {
   key?: string;

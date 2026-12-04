@@ -2,7 +2,7 @@
 
 Reusable **companion** chrome: a small corner guide with flight motion, look themes, and an injectable action menu.
 
-Extracted from [ParrotMail](https://github.com/ashrithhc/ParrotMail) (`web/lib/companion/*` on `ahc/nov26`). Product nav, session, and hide-routes stay in the host.
+Product nav, session, and hide-routes stay in the host.
 
 ## Packages
 
@@ -109,7 +109,7 @@ A look picks the avatar ("species") and its colours; the species decides how it 
 | Avatar | Looks | Moves by |
 |---|---|---|
 | Parrot | **Leaf**, **Midnight** | flying |
-| Owlet | **Night** (Bhavishya default), **Lapis**, **Lamp** | flying |
+| Owlet | **Night** (owl default), **Lapis**, **Lamp** | flying |
 | Raven | **Ink**, **Frost** | flying, heavier wingbeats |
 | Eagle | **Bald**, **Copper** | flying |
 | Peacock | **Plume**, **Sapphire** | flying |
@@ -258,18 +258,18 @@ const dialogue = createDialogueSkill({
 
 The bird UI does **not** call dialogue unless you wire it in the host.
 
-## What the host still owns (ParrotMail glue)
+## What the host still owns
 
 Keep these outside the package:
 
-- Layout mounts (`(app)`, `(public)`, auth shell, `/status`)
-- `nav.ts` → `getMenuItems` / `filterNavGroups`
-- Session + `/v1/me` (role, `features.parrots`) — former `PublicCompanionHost`
-- Product hide-route denylist (compose / sign / ink)
-- Waiting badge count from errands summary
-- Next.js `Link` / `router.push` via `renderLink` + `onNavigate`
-- Prefs storage key (`parrotmail.companion`)
-- Mapping `--pm-*` tokens → `--cp-host-*`
+- Layout mounts (app shell, auth shell, public routes)
+- Product nav → `getMenuItems` / `ActionProvider`
+- Session / feature flags that gate the companion
+- Product hide-route denylist
+- Waiting badge count from host data
+- Framework `Link` / router via `renderLink` + `onNavigate`
+- Prefs storage key (e.g. `myapp.companion`)
+- Mapping host design tokens → `--cp-host-*`
 
 ## Publishing
 
@@ -282,7 +282,7 @@ Keep these outside the package:
    npm publish -w @ashrithhc/companion-react --access public
    ```
 
-Until packages are on npm, ParrotMail can depend on a git subdirectory or a local `file:` / workspace link.
+Until packages are on npm, a host can depend on a git subdirectory or a local `file:` / workspace link.
 
 ## Develop
 
@@ -292,6 +292,3 @@ npm test
 npm run build
 ```
 
-## Source provenance
-
-Ported from ParrotMail `ahc/nov26` companion modules (`flight`, `engine`, `avatar`, `prefs`, `hide-routes`, React chrome, `.cp-*` CSS). Next-specific imports and hard-coded nav were removed from the library surface.

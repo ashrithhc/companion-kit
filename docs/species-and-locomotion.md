@@ -187,8 +187,8 @@ the spider hangs from; the engine turns it into `--cp-thread` (viewBox units).
 ## Prefs & compatibility
 
 - Prefs keep their shape: `look` is still the only avatar field. Every look id
-  belongs to exactly one species (`speciesForLook`), so ParrotMail (`leaf`) and
-  Bhavishya (`night`) prefs are unchanged.
+  belongs to exactly one species (`speciesForLook`), so existing prefs that
+  store looks like `leaf` or `night` keep working.
 - `CompanionSettingsSection` without a `species` prop renders the same flat look
   picker as before. Pass `species={COMPANION_SPECIES_IDS}` (or a subset) to show
   an avatar picker, then the chosen avatar's looks.

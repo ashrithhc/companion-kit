@@ -2,7 +2,7 @@
 
 export type Point = { x: number; y: number };
 
-/** Parrot looks (ParrotMail) + owl looks (Bhavishya). */
+/** Classic parrot looks + owl looks. */
 export type BirdLook = 'leaf' | 'midnight' | 'lapis' | 'lamp' | 'night';
 
 /** Looks for the newer species (see ./species.ts for which look belongs to which). */
@@ -106,7 +106,7 @@ export type OwlLook = 'lapis' | 'lamp' | 'night';
 
 export const COMPANION_LOOK_DEFAULT: CompanionLook = 'leaf';
 
-/** Bhavishya owl default. */
+/** Default look for owl hosts. */
 export const OWL_LOOK_DEFAULT: OwlLook = 'night';
 
 export const COMPANION_LOOKS: { id: CompanionLook; label: string }[] = [

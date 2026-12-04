@@ -1,5 +1,5 @@
 /**
- * Hard-hide pathnames for the companion (compose / sign / upload / ink…).
+ * Hard-hide pathnames for the companion (focus / compose / wizard routes…).
  * Unmount — do not opacity-hide. Hosts supply product patterns.
  */
 
@@ -33,8 +33,8 @@ export function isCompanionHiddenRoute(
 }
 
 /**
- * Example patterns used by ParrotMail (for host glue / tests).
- * Other products should define their own denylist.
+ * Example hide-route patterns for docs and tests.
+ * Hosts should define their own denylist.
  */
 export const EXAMPLE_HIDE_ROUTE_PATTERNS: HideRoutePatterns = {
   exact: ['/send', '/sign', '/get-signature', '/voice/send'],
