@@ -5,12 +5,14 @@
   "description": "Reusable companion framework (flight engine + React host).",
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "site"
   ],
   "scripts": {
     "build": "npm run build -w @ashrithhc/companion-core && npm run build -w @ashrithhc/companion-react",
+    "build:site": "npm run build && npm run build -w companion-kit-site",
     "test": "npm run test -w @ashrithhc/companion-core && npm run test -w @ashrithhc/companion-react",
-    "typecheck": "npm run typecheck -w @ashrithhc/companion-core && npm run typecheck -w @ashrithhc/companion-react"
+    "typecheck": "npm run typecheck -w @ashrithhc/companion-core && npm run typecheck -w @ashrithhc/companion-react && npm run typecheck -w companion-kit-site"
   },
   "repository": {
     "type": "git",
