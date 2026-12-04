@@ -10,13 +10,13 @@ Extracted from [ParrotMail](https://github.com/ashrithhc/ParrotMail) (`web/lib/c
 |---|---|
 | [`@ashrithhc/companion-core`](packages/core) | Flight maths, `CompanionEngine`, prefs store, hide-route helpers, CSS |
 | [`@ashrithhc/companion-react`](packages/react) | `CompanionHost`, SVG rig / avatar, settings section, dialogue stub |
-| [`site/`](site) | Static Vite showcase (live parrot + dragon) for project GitHub Pages |
+| [`site/`](site) | Static Vite showcase (seven live companions) for project GitHub Pages |
 
 ## Live showcase (GitHub Pages)
 
 Project Pages URL once enabled: [https://ashrithhc.github.io/companion-kit/](https://ashrithhc.github.io/companion-kit/)
 
-The [`site/`](site) app builds with Vite `base: '/companion-kit/'` and mounts two real `CompanionHost` avatars (Leaf parrot + Soot dragon). Deploy is GitHub Actions → Pages artifact (`.github/workflows/pages.yml` on `main`).
+The [`site/`](site) app builds with Vite `base: '/companion-kit/'` and mounts seven real `CompanionHost` avatars on one stage — primary **Gandalf** (wizard / grey), plus Leaf parrot, Soot dragon, Dusty elephant (+ calf), Night owlet, Plum spider, and Ash Bob. Deploy is GitHub Actions → Pages artifact (`.github/workflows/pages.yml` on `main`).
 
 **Enable once (manual):** GitHub → repo **Settings** → **Pages** → **Build and deployment** → Source: **GitHub Actions**. Do not flip this via API unless asked. After that, a push to `main` (or **Actions** → *Deploy GitHub Pages* → Run workflow) publishes `site/dist`.
 

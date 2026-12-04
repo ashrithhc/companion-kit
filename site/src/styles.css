@@ -227,64 +227,17 @@ a {
   line-height: 1.55;
 }
 
-.stage {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
-}
-
-@media (min-width: 760px) {
-  .stage {
-    grid-template-columns: 1fr 1fr;
-    gap: 1.25rem;
-  }
-}
-
-.stage-panel {
+.stage-arena {
   position: relative;
-  min-height: 16rem;
-  padding: 1.1rem 1.15rem 1.25rem;
+  min-height: clamp(18rem, 48vh, 28rem);
   border: 1px solid var(--line);
-  border-radius: 1rem;
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.04), transparent 42%),
-    rgba(19, 34, 40, 0.72);
+  border-radius: 1.1rem;
   overflow: hidden;
-}
-
-.stage-panel-dragon {
   background:
-    linear-gradient(160deg, rgba(224, 138, 60, 0.08), transparent 45%),
+    radial-gradient(ellipse at 18% 78%, rgba(47, 107, 99, 0.22), transparent 48%),
+    radial-gradient(ellipse at 78% 28%, rgba(224, 138, 60, 0.12), transparent 46%),
+    radial-gradient(ellipse at 52% 12%, rgba(120, 150, 180, 0.1), transparent 40%),
     rgba(19, 34, 40, 0.72);
-}
-
-.stage-meta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.stage-name {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.15rem;
-  letter-spacing: -0.02em;
-}
-
-.stage-look {
-  font-size: 0.85rem;
-  color: var(--foam-muted);
-}
-
-.stage-floor {
-  position: absolute;
-  inset: 3.2rem 1rem 1rem;
-  border-radius: 0.75rem;
-  border: 1px dashed rgba(232, 242, 239, 0.1);
-  background:
-    radial-gradient(ellipse at 30% 70%, rgba(47, 107, 99, 0.18), transparent 55%),
-    radial-gradient(ellipse at 75% 35%, rgba(224, 138, 60, 0.1), transparent 50%);
 }
 
 .cp-rail {
@@ -296,16 +249,60 @@ a {
   z-index: 1;
 }
 
-#rail-parrot-home,
-#rail-dragon-home {
-  left: 18%;
-  bottom: 18%;
+/* Home + visit pads spread across the arena so cast members don't stack. */
+.rail-gandalf-home { left: 46%; bottom: 14%; }
+.rail-gandalf-visit { left: 58%; top: 18%; }
+.rail-parrot-home { left: 12%; bottom: 22%; }
+.rail-parrot-visit { left: 22%; top: 28%; }
+.rail-dragon-home { right: 14%; bottom: 16%; }
+.rail-dragon-visit { right: 22%; top: 20%; }
+.rail-elephant-home { left: 28%; bottom: 12%; }
+.rail-elephant-visit { left: 38%; top: 42%; }
+.rail-owl-home { right: 34%; top: 16%; }
+.rail-owl-visit { right: 42%; bottom: 28%; }
+.rail-spider-home { left: 8%; top: 12%; }
+.rail-spider-visit { left: 48%; top: 8%; }
+.rail-bob-home { right: 8%; bottom: 12%; }
+.rail-bob-visit { right: 28%; bottom: 36%; }
+
+.cast-legend {
+  list-style: none;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem 1.25rem;
 }
 
-#rail-parrot-visit,
-#rail-dragon-visit {
-  right: 16%;
-  top: 22%;
+@media (min-width: 640px) {
+  .cast-legend {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 960px) {
+  .cast-legend {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.cast-legend li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.cast-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: -0.02em;
+}
+
+.cast-note {
+  font-size: 0.82rem;
+  color: var(--foam-muted);
 }
 
 .restore-row {
@@ -314,6 +311,10 @@ a {
   gap: 0.75rem;
   margin-top: 1rem;
   min-height: 2rem;
+}
+
+.cp-cast-lg {
+  z-index: 26 !important;
 }
 
 .footer {
@@ -326,11 +327,6 @@ a {
 
 .footer a {
   color: inherit;
-}
-
-.cp-cast-dragon {
-  /* Slightly above parrot when they overlap; dragon is already large. */
-  z-index: 26 !important;
 }
 
 @keyframes drift {

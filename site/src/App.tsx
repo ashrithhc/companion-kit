@@ -1,4 +1,6 @@
 import {
+  type CompanionLook,
+  type CompanionMenuItem,
   CompanionHost,
   CompanionRestoreChip,
   createCompanionController,
@@ -9,38 +11,90 @@ import { useMemo } from 'react';
 
 const REPO = 'https://github.com/ashrithhc/companion-kit';
 
-const parrotPrefs = createCompanionPrefsStore({
-  key: 'companion-kit.pages.parrot',
-  defaults: { look: 'leaf', motion: 'lively', corner: 'br', visible: true },
-});
+type CastId = 'gandalf' | 'parrot' | 'dragon' | 'elephant' | 'owl' | 'spider' | 'bob';
 
-const dragonPrefs = createCompanionPrefsStore({
-  key: 'companion-kit.pages.dragon',
-  defaults: { look: 'soot', motion: 'lively', corner: 'br', visible: true },
-});
+type CastMember = {
+  id: CastId;
+  name: string;
+  look: CompanionLook;
+  note: string;
+  primary?: boolean;
+  className?: string;
+};
+
+/** Seven live hosts — Gandalf (wizard / grey) is primary. */
+const CAST: readonly CastMember[] = [
+  { id: 'gandalf', name: 'Gandalf', look: 'grey', note: 'Wizard · cloud ride', primary: true },
+  { id: 'parrot', name: 'Parrot', look: 'leaf', note: 'Leaf · flying' },
+  { id: 'dragon', name: 'Dragon', look: 'soot', note: 'Soot · heavy flight', className: 'cp-cast-lg' },
+  { id: 'elephant', name: 'Elephant', look: 'dusty', note: 'Dusty · calf follows', className: 'cp-cast-lg' },
+  { id: 'owl', name: 'Owlet', look: 'night', note: 'Night · flying' },
+  { id: 'spider', name: 'Spider', look: 'plum', note: 'Plum · rappel' },
+  { id: 'bob', name: 'Bob', look: 'ash', note: 'Ash · walk / jump' },
+];
+
+const prefs = Object.fromEntries(
+  CAST.map((m) => [
+    m.id,
+    createCompanionPrefsStore({
+      key: `companion-kit.pages.${m.id}`,
+      defaults: { look: m.look, motion: 'lively', corner: 'br', visible: true },
+    }),
+  ]),
+) as Record<CastId, ReturnType<typeof createCompanionPrefsStore>>;
 
 const dragonCtl = createCompanionController();
+const wizardCtl = createCompanionController();
 
 function openRepo() {
   window.open(REPO, '_blank', 'noopener,noreferrer');
 }
 
-export function App() {
-  const parrotPerches = useMemo(
-    () => [
-      { id: 'home', target: '#rail-parrot-home', home: true as const },
-      { id: 'visit', target: '#rail-parrot-visit', restMs: { min: 2_200, max: 4_200 } },
-    ],
-    [],
-  );
+function navigate(href: string) {
+  if (href.startsWith('#')) {
+    document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  window.open(href, '_blank', 'noopener,noreferrer');
+}
 
-  const dragonPerches = useMemo(
-    () => [
-      { id: 'home', target: '#rail-dragon-home', home: true as const },
-      { id: 'visit', target: '#rail-dragon-visit', restMs: { min: 2_800, max: 5_000 } },
-    ],
-    [],
-  );
+function menuFor(m: CastMember): CompanionMenuItem[] {
+  const items: CompanionMenuItem[] = [
+    { href: REPO, label: 'Open repository', onSelect: openRepo },
+    { href: '#demo', label: 'Stay on stage' },
+  ];
+  if (m.id === 'dragon') {
+    items.push({
+      id: 'breathe',
+      label: 'Breathe fire',
+      kind: 'action',
+      onSelect: () => dragonCtl.play('breatheFire'),
+    });
+  }
+  if (m.id === 'gandalf') {
+    items.push({
+      id: 'flare',
+      label: 'Staff flare',
+      kind: 'action',
+      onSelect: () => wizardCtl.play('staffFlare'),
+    });
+  }
+  return items;
+}
+
+function stagePerches(id: CastId) {
+  return [
+    { id: 'home', target: `#rail-${id}-home`, home: true as const },
+    { id: 'visit', target: `#rail-${id}-visit`, restMs: { min: 2_400, max: 4_800 } },
+  ];
+}
+
+export function App() {
+  const perches = useMemo(() => {
+    const map = {} as Record<CastId, ReturnType<typeof stagePerches>>;
+    for (const m of CAST) map[m.id] = stagePerches(m.id);
+    return map;
+  }, []);
 
   return (
     <div className="page">
@@ -78,39 +132,47 @@ export function App() {
           <div className="demo-copy">
             <h2 id="demo-heading">Live cast</h2>
             <p>
-              Two real <code>CompanionHost</code> mounts from the kit — a light-flying parrot and a
-              heavy-gliding dragon. Click either companion, or press{' '}
-              <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> for the parrot.
+              Seven real <code>CompanionHost</code> mounts share one stage. Primary is Gandalf (wizard) —
+              press <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> to open him. The elephant
+              brings a calf follower.
             </p>
           </div>
 
-          <div className="stage">
-            <article className="stage-panel" aria-label="Parrot demo stage">
-              <header className="stage-meta">
-                <span className="stage-name">Parrot</span>
-                <span className="stage-look">Leaf · flying</span>
-              </header>
-              <div className="stage-floor">
-                <span className="cp-rail" id="rail-parrot-home" aria-hidden="true" />
-                <span className="cp-rail" id="rail-parrot-visit" aria-hidden="true" />
-              </div>
-            </article>
-
-            <article className="stage-panel stage-panel-dragon" aria-label="Dragon demo stage">
-              <header className="stage-meta">
-                <span className="stage-name">Dragon</span>
-                <span className="stage-look">Soot · heavy flight</span>
-              </header>
-              <div className="stage-floor">
-                <span className="cp-rail" id="rail-dragon-home" aria-hidden="true" />
-                <span className="cp-rail" id="rail-dragon-visit" aria-hidden="true" />
-              </div>
-            </article>
+          <div className="stage-arena" aria-label="Companion stage">
+            {CAST.map((m) => (
+              <span
+                key={`${m.id}-home`}
+                className={`cp-rail rail-${m.id}-home`}
+                id={`rail-${m.id}-home`}
+                aria-hidden="true"
+              />
+            ))}
+            {CAST.map((m) => (
+              <span
+                key={`${m.id}-visit`}
+                className={`cp-rail rail-${m.id}-visit`}
+                id={`rail-${m.id}-visit`}
+                aria-hidden="true"
+              />
+            ))}
           </div>
 
+          <ul className="cast-legend">
+            {CAST.map((m) => (
+              <li key={m.id}>
+                <span className="cast-name">
+                  {m.name}
+                  {m.primary ? ' · primary' : ''}
+                </span>
+                <span className="cast-note">{m.note}</span>
+              </li>
+            ))}
+          </ul>
+
           <div className="restore-row">
-            <CompanionRestoreChip prefsStore={parrotPrefs} />
-            <CompanionRestoreChip prefsStore={dragonPrefs} />
+            {CAST.map((m) => (
+              <CompanionRestoreChip key={m.id} prefsStore={prefs[m.id]} />
+            ))}
           </div>
         </section>
       </main>
@@ -121,62 +183,27 @@ export function App() {
         </p>
       </footer>
 
-      <CompanionHost
-        primary
-        look="leaf"
-        prefsStore={parrotPrefs}
-        defaultPerches={false}
-        perches={parrotPerches}
-        mode="signed-in"
-        greeting={speciesGreeting}
-        kitItems={['quiet', 'home', 'hide']}
-        menuLayout="sections"
-        menuOverview="Showcase parrot — leaf look, light flight."
-        getMenuItems={() => [
-          { href: REPO, label: 'Open repository', onSelect: openRepo },
-          { href: '#demo', label: 'Stay on stage' },
-        ]}
-        onNavigate={(href) => {
-          if (href.startsWith('#')) {
-            document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
-            return;
-          }
-          window.open(href, '_blank', 'noopener,noreferrer');
-        }}
-        acts={{ click: 'menu+react' }}
-      />
-
-      <CompanionHost
-        look="soot"
-        prefsStore={dragonPrefs}
-        controller={dragonCtl}
-        defaultPerches={false}
-        hotkey={false}
-        perches={dragonPerches}
-        mode="signed-in"
-        className="cp-cast-dragon"
-        greeting={speciesGreeting}
-        kitItems={['quiet', 'home', 'hide']}
-        menuLayout="sections"
-        menuOverview="Showcase dragon — soot look, glide and fire."
-        getMenuItems={() => [
-          { href: REPO, label: 'Open repository', onSelect: openRepo },
-          {
-            id: 'breathe',
-            label: 'Breathe fire',
-            kind: 'action' as const,
-            onSelect: () => dragonCtl.play('breatheFire'),
-          },
-        ]}
-        onNavigate={(href) => {
-          if (href.startsWith('#')) {
-            document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
-            return;
-          }
-          window.open(href, '_blank', 'noopener,noreferrer');
-        }}
-        acts={{ click: 'menu+react' }}
-      />
+      {CAST.map((m) => (
+        <CompanionHost
+          key={m.id}
+          primary={m.primary}
+          look={m.look}
+          prefsStore={prefs[m.id]}
+          controller={m.id === 'dragon' ? dragonCtl : m.id === 'gandalf' ? wizardCtl : undefined}
+          defaultPerches={false}
+          hotkey={m.primary ? undefined : false}
+          perches={perches[m.id]}
+          mode="signed-in"
+          className={m.className}
+          greeting={speciesGreeting}
+          kitItems={['quiet', 'home', 'hide']}
+          menuLayout="sections"
+          menuOverview={`${m.name} — ${m.note}.`}
+          getMenuItems={() => menuFor(m)}
+          onNavigate={navigate}
+          acts={{ click: 'menu+react' }}
+        />
+      ))}
     </div>
   );
 }
