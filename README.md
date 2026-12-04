@@ -10,6 +10,23 @@ Extracted from [ParrotMail](https://github.com/ashrithhc/ParrotMail) (`web/lib/c
 |---|---|
 | [`@ashrithhc/companion-core`](packages/core) | Flight maths, `CompanionEngine`, prefs store, hide-route helpers, CSS |
 | [`@ashrithhc/companion-react`](packages/react) | `CompanionHost`, SVG rig / avatar, settings section, dialogue stub |
+| [`site/`](site) | Static Vite showcase (seven live companions) for project GitHub Pages |
+
+## Live showcase (GitHub Pages)
+
+Project Pages URL once enabled: [https://ashrithhc.github.io/companion-kit/](https://ashrithhc.github.io/companion-kit/)
+
+The [`site/`](site) app builds with Vite `base: '/companion-kit/'` and mounts seven real `CompanionHost` avatars on one stage — primary **Gandalf** (wizard / grey), plus Leaf parrot, Soot dragon, Dusty elephant (+ calf), Night owlet, Plum spider, and Ash Bob. Deploy is GitHub Actions → Pages artifact (`.github/workflows/pages.yml` on `main`).
+
+**Enable once (manual):** GitHub → repo **Settings** → **Pages** → **Build and deployment** → Source: **GitHub Actions**. Do not flip this via API unless asked. After that, a push to `main` (or **Actions** → *Deploy GitHub Pages* → Run workflow) publishes `site/dist`.
+
+Local preview:
+
+```bash
+npm run build:site
+npm run preview -w companion-kit-site
+# or: npm run dev -w companion-kit-site
+```
 
 ## Install
 
@@ -76,7 +93,7 @@ function Shell({ pathname, navigate }: { pathname: string; navigate: (href: stri
 }
 ```
 
-**Do not** put product routes inside the kit. Pass `getMenuItems` / `ActionProvider` from the same IA source as your sidebar.
+**Do not** put product routes inside the kit. Pass `getMenuItems` / `ActionProvider` from the same IA source as your sidebar. For offerings that change with the page, pass `getServices={(ctx) => …}` (listed under **On this page** with go-to via `href` / `target` / `portalId`) — see [docs/page-services.md](docs/page-services.md).
 
 ## Avatars & looks
 

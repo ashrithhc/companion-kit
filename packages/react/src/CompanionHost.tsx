@@ -58,6 +58,11 @@ import {
 } from './CompanionMenu.js';
 import { useCompanionContext } from './CompanionProvider.js';
 import { registerCompanionHotkey } from './hotkeyRegistry.js';
+import {
+  type GetServices,
+  resolveServices,
+  servicesToMenuItems,
+} from './services.js';
 import { playCompanionSound } from './sounds.js';
 
 export type { CompanionLinkRenderProps };
@@ -99,6 +104,13 @@ export type CompanionHostProps = {
   getMenuItems?: GetMenuItems;
   /** Alternate shape for the same injection. */
   actionProvider?: ActionProvider;
+  /**
+   * Contextual services for the current page (`pathname` / `menuContext`).
+   * Listed under "On this page" with page actions; re-resolved when the path
+   * changes while the menu is open. Prefer this over stuffing routes into
+   * `getMenuItems`. See docs/page-services.md.
+   */
+  getServices?: GetServices;
   /**
    * When true the host unmounts the bird (hard hide). Use core
    * `createHideRouteMatcher` / `isCompanionHiddenRoute` in the host.
@@ -323,6 +335,7 @@ export function CompanionHost({
   mode = 'guest',
   getMenuItems,
   actionProvider,
+  getServices,
   hidden = false,
   waitingCount = 0,
   look: lookProp,
@@ -405,8 +418,8 @@ export function CompanionHost({
   const speciesCues = speciesForLook(lookProp ?? prefs?.look ?? COMPANION_LOOK_DEFAULT).cues;
   const actsRef = useRef(mergeCompanionActs(actsProp, speciesCues));
   actsRef.current = mergeCompanionActs(actsProp, speciesCues);
-  const providersRef = useRef({ getMenuItems, actionProvider, menuContext });
-  providersRef.current = { getMenuItems, actionProvider, menuContext };
+  const providersRef = useRef({ getMenuItems, actionProvider, getServices, menuContext });
+  providersRef.current = { getMenuItems, actionProvider, getServices, menuContext };
   /** Wait before resuming a busy loop after the menu closes (lets a select act finish). */
   const busyDelayRef = useRef(0);
   /** Loop act held back while the menu is open (it would walk away from the menu). */
@@ -700,21 +713,42 @@ export function CompanionHost({
   // Page actions can change while the menu is open.
   useEffect(() => registry.subscribe(() => setRegistryTick((n) => n + 1)), [registry]);
 
-  // Resolve menu items when the menu opens (and when page actions change).
+  // Drop stale rows when the path changes (even while the menu is closed).
+  useEffect(() => {
+    setItems([]);
+  }, [pathname]);
+
+  // Resolve menu items when the menu opens (and when page actions / path change).
   useEffect(() => {
     if (!open) return;
-    const { getMenuItems: g, actionProvider: a, menuContext: data } = providersRef.current;
-    const ctx: CompanionMenuContext = { mode, pathname, species, look, data };
-    const page = registry.list();
-    const res = resolveMenuItems({ getMenuItems: g, actionProvider: a }, ctx);
-    if (Array.isArray(res)) {
-      setItems([...page, ...res]);
-      return;
-    }
     let live = true;
     setItems(null);
-    res.then(
-      (list) => live && setItems([...page, ...list]),
+    const { getMenuItems: g, actionProvider: a, getServices: gs, menuContext: data } =
+      providersRef.current;
+    const ctx: CompanionMenuContext = { mode, pathname, species, look, data };
+    const page = registry.list();
+    const placesRes = resolveMenuItems({ getMenuItems: g, actionProvider: a }, ctx);
+    const servicesRes = resolveServices(gs, ctx);
+
+    const finish = (places: CompanionMenuItem[], serviceItems: CompanionMenuItem[]) => {
+      if (!live) return;
+      setItems([...page, ...serviceItems, ...places]);
+    };
+
+    const placesReady = Array.isArray(placesRes);
+    const servicesReady = Array.isArray(servicesRes);
+    if (placesReady && servicesReady) {
+      finish(placesRes, servicesToMenuItems(servicesRes));
+      return () => {
+        live = false;
+      };
+    }
+
+    Promise.all([
+      placesReady ? Promise.resolve(placesRes) : placesRes,
+      servicesReady ? Promise.resolve(servicesRes) : servicesRes,
+    ]).then(
+      ([places, services]) => finish(places, servicesToMenuItems(services)),
       () => live && setItems(page),
     );
     return () => {
@@ -886,13 +920,22 @@ export function CompanionHost({
     setOpen(false);
     remember(item);
     // Only places (items with an href) are worth coming back to, not one-off actions.
-    if (memory && item.label && item.href) memory.remember({ label: item.label, href: item.href });
+    if (memory && item.label && item.href) {
+      memory.remember({
+        label: item.label,
+        href: item.href,
+        target: item.target,
+      });
+    }
     const cue = (item.act ?? actsRef.current.select) as ActCue;
     const { act } = resolveCue(cue);
     // `signature` plays the species' own act, which has its own length.
     const played = act === 'signature' ? signatureFor(species) : act;
     busyDelayRef.current = played && played !== 'react' && !isLoopAct(played) ? ONE_SHOT_ACT_MS[played] : 0;
     perform(cue);
+    // Same-page travel before route change / custom handler.
+    if (item.portalId) controller.portalTo(item.portalId, { then: 'point' });
+    else if (item.target) controller.goTo(item.target, { then: 'point' });
     if (item.onSelect) {
       item.onSelect();
       return;

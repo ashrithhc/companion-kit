@@ -1,6 +1,6 @@
 /** Action / menu injection — product IA stays in the host. */
 
-import type { CompanionAct, CompanionLook, SpeciesId } from '@ashrithhc/companion-core';
+import type { CompanionAct, CompanionLook, PortalId, SpeciesId } from '@ashrithhc/companion-core';
 import type { ReactNode } from 'react';
 
 export type CompanionMode = 'guest' | 'signed-in';
@@ -25,7 +25,7 @@ export type CompanionMenuItem = {
   hint?: string;
   /**
    * Section to list it under. Page actions (`useCompanionActions`) default to
-   * `page`; host items to `places`.
+   * `page`; host items to `places`. Page services (`getServices`) also use `page`.
    */
   section?: CompanionMenuSection;
   /** Shortcut text shown on the right (display only). */
@@ -39,6 +39,10 @@ export type CompanionMenuItem = {
   act?: CompanionAct | 'react' | 'none';
   /** Extra words the ask bar matches on. */
   keywords?: string[];
+  /** CSS selector; companion travels here after select (same-page services). */
+  target?: string;
+  /** Named portal id; preferred over `target` when both are set. */
+  portalId?: PortalId;
 };
 
 export type CompanionMenuContext = {

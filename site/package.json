@@ -1,0 +1,26 @@
+{
+  "name": "companion-kit-site",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "GitHub Pages showcase for companion-kit.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@ashrithhc/companion-core": "0.1.0",
+    "@ashrithhc/companion-react": "0.1.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.3.5"
+  }
+}

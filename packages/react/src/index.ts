@@ -11,6 +11,15 @@ export {
   resolveMenuItems,
 } from './actions.js';
 
+export {
+  type CompanionService,
+  type GetServices,
+  type GoToCompanionServiceOptions,
+  goToCompanionService,
+  resolveServices,
+  servicesToMenuItems,
+} from './services.js';
+
 export { CompanionProvider, useCompanion, useCompanionActions } from './CompanionProvider.js';
 
 export {
