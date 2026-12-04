@@ -57,9 +57,9 @@ export type EngineElements = {
    * Legacy `{ home, top }` is also accepted and normalized.
    */
   perches?: Record<PerchId, HTMLElement>;
-  /** @deprecated Prefer `perches`. Still supported for ParrotMail / older hosts. */
+  /** @deprecated Prefer `perches`. Still supported for older hosts. */
   home?: HTMLElement;
-  /** @deprecated Prefer `perches`. Still supported for ParrotMail / older hosts. */
+  /** @deprecated Prefer `perches`. Still supported for older hosts. */
   top?: HTMLElement;
   /** Trailing companion element for species with a `follower` (the elephant's calf). */
   follower?: HTMLElement | null;
