@@ -19,7 +19,7 @@ Once enabled, project Pages serves two routes from [`site/`](site):
 | URL | Content |
 |---|---|
 | [https://ashrithhc.github.io/companion-kit/](https://ashrithhc.github.io/companion-kit/) | This README, rendered as the docs home (**Try it** → demo) |
-| [https://ashrithhc.github.io/companion-kit/demo/](https://ashrithhc.github.io/companion-kit/demo/) | Live cast — primary **Gandalf** (wizard / grey), Leaf parrot, Soot dragon, Dusty elephant (+ calf), Night owlet, Plum spider, Ash Bob |
+| [https://ashrithhc.github.io/companion-kit/demo/](https://ashrithhc.github.io/companion-kit/demo/) | Live cast — all 22 species on one stage: **Gandalf** (wizard / grey) leads and roams, parrot, Bob, spider and butterfly keep to short routes, the rest rest on shelves (`calm`) |
 
 Build: Vite demo uses `base: '/companion-kit/demo/'` → `site/dist/demo/`; `site/scripts/build-docs.mjs` writes `site/dist/index.html` from this README. Deploy is GitHub Actions → Pages artifact (`.github/workflows/pages.yml` on `main`, path `site/dist`).
 

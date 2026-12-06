@@ -92,22 +92,24 @@ a {
 
 .hero {
   display: grid;
-  gap: 2rem;
+  /* minmax(0, …): the nowrap install line must not widen the column past the screen. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
   align-items: end;
-  padding: clamp(3rem, 10vh, 6rem) 0 clamp(3rem, 7vh, 4.5rem);
+  padding: clamp(1.5rem, 7vh, 6rem) 0 clamp(2rem, 6vh, 4.5rem);
   animation: arrive 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 @media (min-width: 900px) {
   .hero {
-    grid-template-columns: 1.35fr 1fr;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: 4rem;
   }
 }
 
 .hero h1 {
   margin: 0;
-  font-size: clamp(2.75rem, 6.6vw, 5.4rem);
+  font-size: clamp(2.3rem, 6.6vw, 5.4rem);
   font-weight: 800;
   font-variation-settings: 'opsz' 96;
   line-height: 0.96;
@@ -223,224 +225,459 @@ a {
   color: var(--ink-soft);
 }
 
-.grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-
-@media (min-width: 640px) {
-  .grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .tile-gandalf,
-  .tile-dragon,
-  .tile-elephant {
-    grid-column: span 2;
-  }
-}
-
-@media (min-width: 1040px) {
-  .grid {
-    grid-template-columns: repeat(4, 1fr);
-    grid-auto-rows: 300px;
-  }
-  .tile-gandalf {
-    grid-row: span 2;
-  }
-}
-
 /*
- * Each tile is a companion's home. Text sits at the top; the two invisible
- * perch pads sit in the open space below it.
+ * The stage: one shared scene. Every seat and spot is a plain element the
+ * engine reads with getBoundingClientRect, so the layout can wrap freely on
+ * narrow screens and the avatars follow. `--s` is the avatar draw scale
+ * (set from App, matched to the `size` prop); `--k` widens a seat for the
+ * big ones.
  */
-.tile {
-  --tile-bg: #e6e9f2;
-  --tile-ink: var(--ink);
-  --tile-soft: var(--ink-soft);
+.stage {
+  --s: 0.9;
+  --role-lead: var(--signal);
+  --role-roam: #d9622b;
+  --role-rest: #8a8fa8;
+  --plank: #3a3550;
+  --ground: #c9b8a3;
+  /* Height of a seat's name tag: planks sit this far above the seat bottom. */
+  --tag: calc(4px + (0.58rem + 0.16rem * var(--s)) * 1.1);
+  position: relative;
+  padding: calc(14px + 10px * var(--s)) clamp(0.75rem, 2.5vw, 2rem) clamp(1rem, 2vw, 1.5rem);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgba(255, 255, 255, 0.75), transparent 70%),
+    radial-gradient(70% 60% at 85% 100%, #f6d7c3 0%, transparent 70%),
+    radial-gradient(70% 60% at 10% 100%, #d7e5d0 0%, transparent 70%),
+    linear-gradient(180deg, #dfe4f8 0%, #ece6f2 55%, #f4e9df 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: calc(6px * var(--s));
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.stage > :not(.lane) {
+  grid-column: 1;
+}
+
+/* Spider lane: right-hand column, beam level with the sky spots, web level with the floor. */
+.lane {
+  grid-column: 2;
+  grid-row: 1 / span 4;
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 300px;
-  padding: 1.5rem;
-  border-radius: var(--radius-lg);
-  background: var(--tile-bg);
-  color: var(--tile-ink);
+  align-items: center;
+  width: calc(64px * var(--s) + 12px);
+  padding-top: calc(80px * var(--s));
+  /* Level with the floor planks: skip the name tag under them. */
+  padding-bottom: var(--tag);
+  margin-right: calc(-1 * clamp(0.75rem, 2.5vw, 2rem) + 8px);
+}
+
+.lane::before {
+  content: '';
+  position: absolute;
+  top: calc(-14px - 10px * var(--s));
+  height: calc(94px * var(--s) + 14px);
+  left: 50%;
+  width: 2px;
+  background: color-mix(in srgb, var(--plank) 40%, transparent);
+}
+
+.lane-beam {
+  flex: none;
+  background: var(--plank);
+}
+
+.lane-thread {
+  flex: 1;
+  width: 1px;
+  margin: 6px 0;
+  background: repeating-linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--plank) 22%, transparent) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+.lane-web {
+  flex: none;
+  width: 70%;
+  height: 7px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--plank) 30%, transparent);
+  transition: background-color 0.3s ease;
+}
+
+.lane-web[data-shown='true'] {
+  background: color-mix(in srgb, var(--plank) 55%, transparent);
+  box-shadow: none;
+}
+
+/* Sky: three high spots (branch, cloud, beam) above the shelves. */
+.stage-sky {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  height: calc(96px * var(--s));
+  margin-bottom: calc(10px * var(--s));
+}
+
+/* Balances the branch so the cloud sits in the middle. */
+.stage-sky::after {
+  content: '';
+  width: calc(80px * var(--s) + 24px);
+}
+
+.sky-branch,
+.sky-cloud {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: calc(80px * var(--s) + 24px);
+  padding-top: calc(80px * var(--s));
+}
+
+.sky-pad {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+}
+
+/* A twig growing in from the left edge. */
+.sky-branch {
+  margin-left: calc(-1 * clamp(0.75rem, 2.5vw, 2rem));
+  padding-left: clamp(0.75rem, 2.5vw, 2rem);
+}
+
+.sky-branch .sky-pad {
+  height: 7px;
+  background: #6d5a49;
+  border-radius: 0 999px 999px 0;
+}
+
+.sky-branch::after {
+  content: '';
+  position: absolute;
+  right: 22%;
+  top: calc(80px * var(--s) - 9px);
+  width: 14px;
+  height: 9px;
+  border-radius: 14px 0;
+  background: #7fb069;
+  transform: rotate(-18deg);
+}
+
+/* A small cloud to land on. */
+.sky-cloud .sky-pad {
+  height: calc(10px + 8px * var(--s));
+  background: #fff;
+  box-shadow:
+    -14px -4px 0 -2px #fff,
+    14px -6px 0 -1px #fff,
+    0 4px 12px rgba(61, 61, 240, 0.12);
+}
+
+/* Shelves: each seat draws its own stretch of plank, so a wrapped row still reads as a shelf. */
+.shelf {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: calc(8px * var(--s) + 4px) 3px;
+  margin: 0 0 calc(14px * var(--s) + 6px);
+  padding: 0;
+}
+
+.shelf-floor {
+  margin-bottom: 0;
+}
+
+.seat {
+  --k: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: calc(64px * var(--s) * var(--k) + 12px * var(--s) + 4px);
+  height: calc(77px * var(--s) * min(var(--k), 1.6) + 18px);
+}
+
+.seat-pad {
+  flex: none;
+  display: block;
+  height: 7px;
+  border-radius: 3px;
+  background: var(--plank);
+  box-shadow: 0 3px 0 rgba(23, 25, 46, 0.1);
+}
+
+.shelf-floor .seat-pad {
+  height: 9px;
+  background: var(--ground);
+  box-shadow: none;
+}
+
+.seat-name {
+  margin-top: 4px;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: calc(0.58rem + 0.16rem * var(--s));
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: var(--ink-soft);
 }
 
-.tile-gandalf {
-  --tile-bg: radial-gradient(120% 80% at 80% 100%, #c9d3f6 0%, transparent 60%), #dfe5f7;
-  min-height: 420px;
+.seat-roam .seat-name {
+  color: var(--role-roam);
 }
 
-.tile-parrot {
-  --tile-bg: #d5efd0;
+.seat-lead .seat-name {
+  color: var(--role-lead);
 }
 
-.tile-owl {
-  --tile-bg: #262a52;
-  --tile-ink: #eef0ff;
-  --tile-soft: #b7bce4;
+.seat-lead .seat-pad {
+  background: var(--role-lead);
 }
 
-.tile-spider {
-  --tile-bg: #f0dcef;
+/* Spots: places someone travels to. Faint until occupied. */
+.seat-spot {
+  height: calc(77px * var(--s) + 4px);
 }
 
-.tile-bob {
-  --tile-bg: #dcefec;
+.seat-spot .seat-pad,
+.sky-pad {
+  transition:
+    opacity 0.3s ease,
+    background-color 0.3s ease;
 }
 
-.tile-dragon {
-  --tile-bg: #f8dccb;
+.seat-spot .seat-pad {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--plank) 30%, transparent);
 }
 
-.tile-elephant {
-  --tile-bg: #e2e5ea;
+.seat-spot .seat-pad[data-shown='true'] {
+  background: color-mix(in srgb, var(--plank) 55%, transparent);
+  box-shadow: none;
 }
 
-.tile-text {
+.shelf-floor .seat-spot .seat-pad {
+  box-shadow: none;
+  background: var(--ground);
+}
+
+/* Flowers for the butterfly: the bloom itself is the landing pad. */
+.spot-flower-a,
+.spot-flower-b,
+.spot-sign {
+  position: relative;
+}
+
+.seat.spot-flower-a,
+.seat.spot-flower-b {
+  align-items: center;
+}
+
+.shelf-floor .spot-flower-a .seat-pad,
+.shelf-floor .spot-flower-b .seat-pad {
   position: relative;
   z-index: 1;
-  max-width: 22rem;
+  width: calc(12px * var(--s) + 8px);
+  height: calc(12px * var(--s) + 8px);
+  margin-bottom: calc(34px * var(--s) + 16px);
+  border-radius: 50%;
+  background: #f2b84b;
+  box-shadow: 0 0 0 calc(4px * var(--s) + 2px) #f07fa3;
 }
 
-.tile-moves {
-  display: inline-block;
-  margin: 0 0 0.75rem;
-  padding: 0.2rem 0.65rem;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--tile-ink) 9%, transparent);
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--tile-soft);
+.shelf-floor .spot-flower-b .seat-pad {
+  background: #fff3c4;
+  box-shadow: 0 0 0 calc(4px * var(--s) + 2px) #9a8cf0;
 }
 
-.tile h3 {
-  margin: 0 0 0.35rem;
-  font-size: 1.6rem;
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
+.shelf-floor .spot-flower-a .seat-pad[data-shown='true'],
+.shelf-floor .spot-flower-b .seat-pad[data-shown='true'] {
+  background: #f2b84b;
 }
 
-.tile-gandalf h3 {
-  font-size: clamp(2rem, 4vw, 3rem);
+.shelf-floor .spot-flower-b .seat-pad[data-shown='true'] {
+  background: #fff3c4;
 }
 
-.tile-blurb {
-  margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.45;
-  color: var(--tile-soft);
-}
-
-.tile-gandalf .tile-blurb {
-  font-size: 1.05rem;
-}
-
-.tile-act {
+/* Stem down to a patch of ground. */
+.spot-flower-a::before,
+.spot-flower-b::before {
+  content: '';
   position: absolute;
-  z-index: 1;
-  left: 1.5rem;
-  bottom: 1.5rem;
-  min-height: 2.5rem;
-  padding: 0 1rem;
-  border: 1px solid color-mix(in srgb, var(--tile-ink) 22%, transparent);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--tile-ink);
-  font: 600 0.9rem var(--font);
-  cursor: pointer;
+  left: 50%;
+  bottom: calc(var(--tag) + 9px);
+  width: 3px;
+  height: calc(34px * var(--s) + 8px);
+  translate: -50% 0;
+  background: #6f9f5b;
 }
 
-.tile-act:hover {
-  background: var(--tile-ink);
-  color: var(--paper);
-}
-
-.tile-owl .tile-act:hover {
-  color: #262a52;
-}
-
-.tile-act:active {
-  transform: scale(0.97);
-}
-
-/* Perch pads: invisible landing spots inside each tile. */
-.perch {
+.spot-flower-a::after,
+.spot-flower-b::after {
+  content: '';
   position: absolute;
-  width: 48px;
-  height: 8px;
+  left: 0;
+  right: 0;
+  bottom: var(--tag);
+  height: 9px;
+  border-radius: 3px;
+  background: var(--ground);
+}
+
+.spot-sign::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--tag) + 9px);
+  translate: -50% 0;
+  pointer-events: none;
+  width: 4px;
+  height: calc(48px * var(--s) + 8px);
+  background: #8a6f57;
+}
+
+.spot-sign::after {
+  content: 'docs →';
+  position: absolute;
+  left: 50%;
+  bottom: calc(40px * var(--s) + 8px + var(--tag));
+  translate: -50% 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fff7ea;
+  border: 1px solid #c9b8a3;
+  font-size: calc(0.55rem + 0.12rem * var(--s));
+  font-weight: 700;
+  white-space: nowrap;
+  color: #6d5a49;
   pointer-events: none;
 }
 
-.perch-home {
-  right: 18%;
-  bottom: 14%;
+/* Bob stands beside the sign, not on top of it. */
+.spot-sign .seat-pad {
+  margin-left: 55%;
+  width: 45%;
 }
 
-.perch-visit {
-  right: 52%;
-  bottom: 46%;
+/* Roster: name chips that play each signature move. */
+.roster {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: 1.25rem;
 }
 
-/* Tall tile: use the extra height for a longer trip. */
-.tile-gandalf .perch-home {
-  right: 22%;
-  bottom: 12%;
+@media (min-width: 900px) {
+  .roster {
+    grid-template-columns: auto 1fr;
+    gap: 1.25rem 3rem;
+  }
+  .roster-rest,
+  .restore-all {
+    grid-column: 1 / -1;
+  }
 }
 
-.tile-gandalf .perch-visit {
-  right: 58%;
-  bottom: 40%;
-}
-
-/* Wide tiles: travel sideways rather than up. */
-.tile-dragon .perch-home,
-.tile-elephant .perch-home {
-  right: 12%;
-  bottom: 14%;
-}
-
-.tile-dragon .perch-visit,
-.tile-elephant .perch-visit {
-  right: 46%;
-  bottom: 14%;
-}
-
-.tile-dragon .perch-visit {
-  bottom: 38%;
-}
-
-/* Spider hangs from the top edge of its tile. */
-.tile-spider .perch-visit {
-  right: 22%;
-  bottom: 62%;
-}
-
-.restore-row {
+.roster-title {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1rem;
+  align-items: baseline;
+  gap: 0.2rem 0.5rem;
+  margin: 0 0 0.55rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.restore-row:empty {
-  display: none;
+.roster-dot {
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #8a8fa8;
 }
 
-.cp-cast-lg {
-  z-index: 26 !important;
+.roster-lead .roster-dot {
+  background: var(--signal);
 }
 
-/* Gandalf has the biggest tile, so draw him larger. */
-.cp-cast-hero {
-  --cp-size: 1.5;
+.roster-roam .roster-dot {
+  background: #d9622b;
+}
+
+.roster-note {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.roster-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--ink);
+  font: 600 0.85rem var(--font);
+  cursor: pointer;
+}
+
+.chip-act {
+  font-weight: 500;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.roster-lead .chip {
+  border-color: var(--signal);
+}
+
+.restore-all {
+  justify-self: start;
+  cursor: pointer;
+  font-family: var(--font);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 520px) {
+  .chip-act {
+    display: none;
+  }
 }
 
 /* What you get */

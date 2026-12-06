@@ -1,123 +1,179 @@
 import {
   type CompanionController,
+  type CompanionHostPerch,
   type CompanionLook,
   type CompanionMenuItem,
   CompanionHost,
-  CompanionRestoreChip,
   createCompanionController,
   createCompanionPrefsStore,
   speciesGreeting,
 } from '@ashrithhc/companion-react';
-import { useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 
 const REPO = 'https://github.com/ashrithhc/companion-kit';
 const DOCS = '/companion-kit/';
 const INSTALL = 'npm i @ashrithhc/companion-core @ashrithhc/companion-react';
 
-type CastId = 'gandalf' | 'parrot' | 'owl' | 'spider' | 'bob' | 'dragon' | 'elephant';
+/**
+ * lead: moves around the whole stage.
+ * roam: keeps to its own short route between two spots.
+ * rest: sits on its seat and fidgets (calm motion).
+ */
+type Role = 'lead' | 'roam' | 'rest';
 
-type CastMember = {
-  id: CastId;
+/** Where the member's home spot is drawn. */
+type Row = 'top' | 'mid' | 'floor';
+
+type Member = {
+  id: string;
   name: string;
   look: CompanionLook;
-  /** How it gets around, in a few words. */
-  moves: string;
-  blurb: string;
+  role: Role;
+  /** Row of its seat. Roamers whose home is a stage spot (spider, butterfly) have none. */
+  row?: Row;
+  /** Seat width multiplier for the big ones (dragon, elephant + calf). */
+  wide?: number;
   /** Button label for the species' signature act. */
   act: string;
-  primary?: boolean;
-  className?: string;
+  /** Stage spot ids this member travels to (roam / lead). */
+  visits?: string[];
+  /** Roamers that live on a stage spot instead of a seat. */
+  homeSpot?: string;
 };
 
-/** Order matches the grid: Gandalf's big tile first, the two large animals last. */
-const CAST: readonly CastMember[] = [
-  {
-    id: 'gandalf',
-    name: 'Gandalf',
-    look: 'grey',
-    moves: 'Rides a cloud',
-    blurb:
-      'The lead guide. He drifts between perches on a small cloud, greets you when you arrive, and lights his staff when a task finishes.',
-    act: 'Flare the staff',
-    primary: true,
-    className: 'cp-cast-hero',
-  },
+const CAST: readonly Member[] = [
+  // Top shelf: birds and things that float.
+  { id: 'owl', name: 'Owlet', look: 'night', role: 'rest', row: 'top', act: 'Cheer' },
+  { id: 'raven', name: 'Raven', look: 'ink', role: 'rest', row: 'top', act: 'Cheer' },
+  { id: 'eagle', name: 'Eagle', look: 'bald', role: 'rest', row: 'top', act: 'Screech' },
+  { id: 'peacock', name: 'Peacock', look: 'plume', role: 'rest', row: 'top', act: 'Fan out' },
+  { id: 'bat', name: 'Bat', look: 'cave', role: 'rest', row: 'top', act: 'Cape flare' },
+  { id: 'lantern', name: 'Lantern', look: 'ember', role: 'rest', row: 'top', act: 'Cheer' },
+  { id: 'plane', name: 'Plane', look: 'note', role: 'rest', row: 'top', act: 'Cheer' },
+  // Middle shelf: characters and objects.
+  { id: 'guru', name: 'Guru', look: 'saffron', role: 'rest', row: 'mid', act: 'Cheer' },
+  { id: 'hat', name: 'Wind hat', look: 'tweed', role: 'rest', row: 'mid', act: 'Cheer' },
+  { id: 'lawyerHat', name: 'Counsel', look: 'brief', role: 'rest', row: 'mid', act: 'Gavel' },
+  { id: 'dice', name: 'Dice', look: 'ivory', role: 'rest', row: 'mid', act: 'Cheer' },
+  { id: 'cobra', name: 'Cobra', look: 'olive', role: 'rest', row: 'mid', act: 'Hiss' },
+  { id: 'penguin', name: 'Penguin', look: 'tuxedo', role: 'rest', row: 'mid', act: 'Flap' },
+  { id: 'assassin', name: 'Shade', look: 'shroud', role: 'rest', row: 'mid', act: 'Flip' },
+  { id: 'hummingbird', name: 'Hummer', look: 'emerald', role: 'rest', row: 'mid', act: 'Cheer' },
+  // Floor.
+  { id: 'dragon', name: 'Dragon', look: 'soot', role: 'rest', row: 'floor', wide: 1.7, act: 'Breathe fire' },
   {
     id: 'parrot',
     name: 'Parrot',
     look: 'leaf',
-    moves: 'Flies',
-    blurb: 'Quick and chatty. Takes the shortest line to wherever it is needed.',
+    role: 'roam',
+    row: 'floor',
     act: 'Cheer',
+    visits: ['branch'],
   },
   {
-    id: 'owl',
-    name: 'Owlet',
-    look: 'night',
-    moves: 'Flies',
-    blurb: 'Prefers high perches and quiet pages. Blinks a lot.',
-    act: 'Cheer',
-  },
-  {
-    id: 'spider',
-    name: 'Spider',
-    look: 'plum',
-    moves: 'Rappels on a thread',
-    blurb: 'Never flies. Drops down on silk and climbs back up.',
-    act: 'Cheer',
+    id: 'gandalf',
+    name: 'Gandalf',
+    look: 'grey',
+    role: 'lead',
+    row: 'floor',
+    wide: 1.3,
+    act: 'Flare the staff',
+    visits: ['cloud', 'top-end', 'mid-end'],
   },
   {
     id: 'bob',
     name: 'Bob',
     look: 'ash',
-    moves: 'Walks and jumps',
-    blurb: 'A small, steady helper who gives a thumbs up when things go right.',
+    role: 'roam',
+    row: 'floor',
     act: 'Thumbs up',
+    visits: ['sign'],
+  },
+  { id: 'elephant', name: 'Elephant', look: 'dusty', role: 'rest', row: 'floor', wide: 2.1, act: 'Spray' },
+  // Roamers that live on stage spots rather than seats.
+  {
+    id: 'spider',
+    name: 'Spider',
+    look: 'plum',
+    role: 'roam',
+    act: 'Cheer',
+    homeSpot: 'beam',
+    visits: ['web'],
   },
   {
-    id: 'dragon',
-    name: 'Dragon',
-    look: 'soot',
-    moves: 'Heavy flight',
-    blurb: 'Big wings, slow turns, and a short burst of fire on request.',
-    act: 'Breathe fire',
-    className: 'cp-cast-lg',
-  },
-  {
-    id: 'elephant',
-    name: 'Elephant',
-    look: 'dusty',
-    moves: 'Walks, calf follows',
-    blurb: 'Plods from perch to perch with a calf close behind. Sprays water when cheered on.',
-    act: 'Spray',
-    className: 'cp-cast-lg',
+    id: 'butterfly',
+    name: 'Butterfly',
+    look: 'monarch',
+    role: 'roam',
+    act: 'Dance',
+    homeSpot: 'flower-a',
+    visits: ['flower-b'],
   },
 ];
 
+const LEAD = CAST.find((m) => m.role === 'lead')!;
+const ROW_LABEL: Record<Row, string> = { top: 'Top shelf', mid: 'Middle shelf', floor: 'Floor' };
+const byRow = (row: Row) => CAST.filter((m) => m.row === row);
+
+/** Draw scale for every avatar on the stage, by viewport width. */
+function scaleFor(width: number): number {
+  if (width < 520) return 0.58;
+  if (width < 1000) return 0.74;
+  return 1;
+}
+
+function useStageScale(): number {
+  const [scale, setScale] = useState(() =>
+    typeof window === 'undefined' ? 1 : scaleFor(window.innerWidth),
+  );
+  useEffect(() => {
+    const onResize = () => setScale(scaleFor(window.innerWidth));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return scale;
+}
+
+// New keys: the old tile demo saved everyone as `lively`.
 const prefs = Object.fromEntries(
   CAST.map((m) => [
     m.id,
     createCompanionPrefsStore({
-      key: `companion-kit.pages.${m.id}`,
-      defaults: { look: m.look, motion: 'lively', corner: 'br', visible: true },
+      key: `companion-kit.stage.${m.id}`,
+      defaults: {
+        look: m.look,
+        motion: m.role === 'rest' ? 'calm' : 'lively',
+        corner: 'br',
+        visible: true,
+      },
     }),
   ]),
-) as Record<CastId, ReturnType<typeof createCompanionPrefsStore>>;
+) as Record<string, ReturnType<typeof createCompanionPrefsStore>>;
 
 const controllers = Object.fromEntries(
   CAST.map((m) => [m.id, createCompanionController()]),
-) as Record<CastId, CompanionController>;
+) as Record<string, CompanionController>;
 
-/** Each companion only perches inside its own tile. */
-const perches = Object.fromEntries(
-  CAST.map((m) => [
-    m.id,
-    [
-      { id: 'home', target: `#perch-${m.id}-home`, home: true as const },
-      { id: 'visit', target: `#perch-${m.id}-visit`, restMs: { min: 2_800, max: 5_200 } },
-    ],
-  ]),
-) as Record<CastId, { id: string; target: string; home?: true }[]>;
+/** Rest windows: the lead hops often; roamers take their time. */
+const REST = {
+  lead: { home: { min: 2_400, max: 4_800 }, visit: { min: 2_200, max: 4_200 } },
+  roam: { home: { min: 4_500, max: 9_000 }, visit: { min: 3_000, max: 6_000 } },
+};
+
+function perchesFor(m: Member): CompanionHostPerch[] {
+  const home = m.homeSpot ? `#spot-${m.homeSpot}` : `#seat-${m.id}`;
+  if (m.role === 'rest') return [{ id: 'home', target: home, home: true }];
+  const rest = REST[m.role];
+  return [
+    { id: 'home', target: home, home: true, restMs: rest.home },
+    ...(m.visits ?? []).map((v) => ({ id: v, target: `#spot-${v}`, restMs: rest.visit })),
+  ];
+}
+
+const perches = Object.fromEntries(CAST.map((m) => [m.id, perchesFor(m)])) as Record<
+  string,
+  CompanionHostPerch[]
+>;
 
 function openRepo() {
   window.open(REPO, '_blank', 'noopener,noreferrer');
@@ -131,7 +187,7 @@ function navigate(href: string) {
   window.open(href, '_blank', 'noopener,noreferrer');
 }
 
-function menuFor(m: CastMember): CompanionMenuItem[] {
+function menuFor(m: Member): CompanionMenuItem[] {
   return [
     {
       id: 'signature',
@@ -165,7 +221,127 @@ function InstallLine() {
   );
 }
 
+/** Ids of members hidden through their menu's "hide" item. */
+function useHidden(): string[] {
+  const read = () => CAST.filter((m) => !prefs[m.id].get().visible).map((m) => m.id);
+  const [hidden, setHidden] = useState<string[]>([]);
+  useEffect(() => {
+    setHidden(read());
+    const offs = CAST.map((m) => prefs[m.id].subscribe(() => setHidden(read())));
+    return () => offs.forEach((off) => off());
+  }, []);
+  return hidden;
+}
+
+/** A seat: room above for the avatar, a plank it stands on, and a name tag. */
+function Seat({ m }: { m: Member }) {
+  return (
+    <li className={`seat seat-${m.role}`} style={{ '--k': m.wide ?? 1 } as CSSProperties}>
+      <span className="seat-pad" id={`seat-${m.id}`} aria-hidden="true" />
+      <span className="seat-name">{m.name}</span>
+    </li>
+  );
+}
+
+/** An empty spot someone travels to. */
+function Spot({ id, label }: { id: string; label?: string }) {
+  return (
+    <li className={`seat seat-spot spot-${id}`}>
+      <span className="seat-pad" id={`spot-${id}`} aria-hidden="true" />
+      {/* Blank tag keeps the plank level with the named seats beside it. */}
+      <span className="seat-name" aria-hidden="true">
+        {label ?? '\u00a0'}
+      </span>
+    </li>
+  );
+}
+
+function Stage({ scale }: { scale: number }) {
+  return (
+    <div className="stage" style={{ '--s': scale } as CSSProperties}>
+      <div className="stage-sky" aria-hidden="true">
+        <span className="sky-branch">
+          <span className="sky-pad" id="spot-branch" />
+        </span>
+        <span className="sky-cloud">
+          <span className="sky-pad" id="spot-cloud" />
+        </span>
+      </div>
+
+      {/* The spider's lane: a beam at the top, a thread down to the floor. Kept out of the shelves so wrapping never moves it. */}
+      <div className="lane" aria-hidden="true">
+        <span className="sky-pad lane-beam" id="spot-beam" />
+        <span className="lane-thread" />
+        <span className="lane-web" id="spot-web" />
+      </div>
+
+      {(['top', 'mid', 'floor'] as const).map((row) => (
+        <ul key={row} className={`shelf shelf-${row}`} aria-label={ROW_LABEL[row]}>
+          {row === 'floor' ? <Spot id="flower-a" /> : null}
+          {byRow(row).map((m) => (
+            <Seat key={m.id} m={m} />
+          ))}
+          {row === 'top' ? <Spot id="top-end" /> : null}
+          {row === 'mid' ? <Spot id="mid-end" /> : null}
+          {row === 'floor' ? (
+            <>
+              <Spot id="sign" />
+              <Spot id="flower-b" />
+            </>
+          ) : null}
+        </ul>
+      ))}
+    </div>
+  );
+}
+
+function Roster({ hidden }: { hidden: string[] }) {
+  const groups: { role: Role; title: string; note: string }[] = [
+    { role: 'lead', title: 'Lead', note: 'Moves around the whole stage' },
+    { role: 'roam', title: 'On the move', note: 'Each keeps to one short route' },
+    { role: 'rest', title: 'Resting', note: 'Sit, blink and fidget' },
+  ];
+  const restoreAll = () => hidden.forEach((id) => prefs[id].set({ visible: true }));
+  return (
+    <div className="roster">
+      {groups.map((g) => (
+        <div key={g.role} className={`roster-group roster-${g.role}`}>
+          <p className="roster-title">
+            <span className="roster-dot" aria-hidden="true" />
+            {g.title}
+            <span className="roster-note">{g.note}</span>
+          </p>
+          <ul className="roster-chips">
+            {CAST.filter((m) => m.role === g.role).map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  className="chip"
+                  disabled={hidden.includes(m.id)}
+                  onClick={() => controllers[m.id].play('signature')}
+                  title={`${m.name}: ${m.act}`}
+                >
+                  <span className="chip-name">{m.name}</span>
+                  <span className="chip-act">{m.act}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {hidden.length > 0 ? (
+        <button type="button" className="btn restore-all" onClick={restoreAll}>
+          Bring back {hidden.length} hidden
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function App() {
+  const scale = useStageScale();
+  const hidden = useHidden();
+
   return (
     <div className="page">
       <header className="topbar">
@@ -203,39 +379,15 @@ export function App() {
 
         <section className="cast" id="cast" aria-labelledby="cast-heading">
           <div className="cast-head">
-            <h2 id="cast-heading">Meet the cast</h2>
+            <h2 id="cast-heading">{CAST.length} companions, one stage</h2>
             <p>
-              Every companion below is live. Watch them move around their own space, click one to
-              open its menu, or use the button to see its signature move.
+              {LEAD.name} leads and hops all over the stage. A few others keep to short routes
+              of their own, and the rest sit on the shelves. Tap any of them to open its menu.
             </p>
           </div>
 
-          <ul className="grid">
-            {CAST.map((m) => (
-              <li key={m.id} className={`tile tile-${m.id}`}>
-                <span className="perch perch-visit" id={`perch-${m.id}-visit`} aria-hidden="true" />
-                <span className="perch perch-home" id={`perch-${m.id}-home`} aria-hidden="true" />
-                <div className="tile-text">
-                  <p className="tile-moves">{m.moves}</p>
-                  <h3>{m.name}</h3>
-                  <p className="tile-blurb">{m.blurb}</p>
-                </div>
-                <button
-                  type="button"
-                  className="tile-act"
-                  onClick={() => controllers[m.id].play('signature')}
-                >
-                  {m.act}
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          <div className="restore-row">
-            {CAST.map((m) => (
-              <CompanionRestoreChip key={m.id} prefsStore={prefs[m.id]} />
-            ))}
-          </div>
+          <Stage scale={scale} />
+          <Roster hidden={hidden} />
         </section>
 
         <section className="how" aria-labelledby="how-heading">
@@ -272,22 +424,24 @@ export function App() {
         </p>
       </footer>
 
-      {CAST.map((m) => (
+      {/* The lead renders last so it draws over the rest while it travels. */}
+      {[...CAST.filter((m) => m.role !== 'lead'), LEAD].map((m) => (
         <CompanionHost
           key={m.id}
-          primary={m.primary}
+          primary={m.role === 'lead'}
           look={m.look}
+          size={m.role === 'lead' ? scale * 1.25 : scale}
           prefsStore={prefs[m.id]}
           controller={controllers[m.id]}
           defaultPerches={false}
-          hotkey={m.primary ? undefined : false}
+          hotkey={m.role === 'lead' ? undefined : false}
           perches={perches[m.id]}
           mode="signed-in"
-          className={m.className}
+          className={m.role === 'lead' ? 'cp-lead' : undefined}
           greeting={speciesGreeting}
           kitItems={['quiet', 'home', 'hide']}
           menuLayout="sections"
-          menuOverview={`${m.name}. ${m.moves}.`}
+          menuOverview={`${m.name}. ${m.act}.`}
           getMenuItems={() => menuFor(m)}
           onNavigate={navigate}
           acts={{ click: 'menu+react' }}
