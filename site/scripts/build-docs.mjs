@@ -266,8 +266,8 @@ const html = `<!doctype html>
         </nav>
         <main>
           <aside class="demo-card">
-            <p><strong>Seven companions are flying around the demo.</strong>
-            Each one has its own space. Click one to open its menu.</p>
+            <p><strong>Twenty-two companions share one stage in the demo.</strong>
+            Gandalf hops around, a few others keep to short routes, and the rest sit on the shelves. Click one to open its menu.</p>
             <a class="btn btn-solid" href="${demoUrl}">Open the demo</a>
           </aside>
           <article class="readme">
