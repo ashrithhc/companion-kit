@@ -211,6 +211,8 @@ on select) and `keywords` (matched by the ask bar).
 |---|---|---|
 | `sections` (default) | Greeting, page actions, places, recent, kit chips | Most apps |
 | `ask` | Search box filters every item; with `onAsk`, an "Ask {avatar} …" row sends the query to your dialogue handler | Apps with many features |
+
+`onAsk` is `(query, ctx) => void`. `ctx` is `CompanionAskContext`: the menu context (`mode`, `pathname`, `species`, `look`, `data`) plus `serviceLabels`, the labels of the page offerings resolved for that menu open. One-argument handlers still type-check if they ignore `ctx`. The kit does not call `createDialogueSkill`; the host does. See [server-integration.md](server-integration.md).
 | `ring` | Four actions fanned around the avatar plus More (opens the sections list) | Touch screens, a few frequent actions |
 
 `greeting` takes a string or `(ctx) => string`; `speciesGreeting` gives each

@@ -4346,3 +4346,9 @@
     animation: none !important;
   }
 }
+
+/* Host shepherd ring. One element at a time; not a click and not a focus steal. */
+[data-companion-mark] {
+  outline: 2px solid var(--cp-host-brand, #1a7a43);
+  outline-offset: 3px;
+}

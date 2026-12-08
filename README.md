@@ -20,6 +20,9 @@ Once enabled, project Pages serves two routes from [`site/`](site):
 |---|---|
 | [https://ashrithhc.github.io/companion-kit/](https://ashrithhc.github.io/companion-kit/) | This README, rendered as the docs home (**Try it** → demo) |
 | [https://ashrithhc.github.io/companion-kit/demo/](https://ashrithhc.github.io/companion-kit/demo/) | Live cast — all 22 species on one stage: **Gandalf** (wizard / grey) leads and roams, parrot, Bob, spider and butterfly keep to short routes, the rest rest on shelves (`calm`) |
+| [https://ashrithhc.github.io/companion-kit/docs/feature-catalog/](https://ashrithhc.github.io/companion-kit/docs/feature-catalog/) | Public API catalog |
+| [https://ashrithhc.github.io/companion-kit/docs/shepherds/](https://ashrithhc.github.io/companion-kit/docs/shepherds/) | Shepherd helpers and recipes |
+| [https://ashrithhc.github.io/companion-kit/docs/server-integration/](https://ashrithhc.github.io/companion-kit/docs/server-integration/) | Server cookbook for dialogue, `run`, and waiting |
 
 Build: Vite demo uses `base: '/companion-kit/demo/'` → `site/dist/demo/`; `site/scripts/build-docs.mjs` writes `site/dist/index.html` from this README. Deploy is GitHub Actions → Pages artifact (`.github/workflows/pages.yml` on `main`, path `site/dist`).
 
@@ -29,9 +32,15 @@ Local preview:
 
 ```bash
 npm run build:site
-# docs + demo artifact:
-python3 -m http.server 4173 --directory site/dist
-# then open http://127.0.0.1:4173/ and http://127.0.0.1:4173/demo/
+# Docs home, with the same /companion-kit/ prefix GitHub Pages uses
+# (the demo's scripts are rooted there):
+mkdir -p /tmp/pages && ln -sfn "$PWD/site/dist" /tmp/pages/companion-kit
+python3 -m http.server 4173 --directory /tmp/pages
+# http://127.0.0.1:4173/companion-kit/
+# http://127.0.0.1:4173/companion-kit/demo/
+# http://127.0.0.1:4173/companion-kit/docs/feature-catalog/
+# http://127.0.0.1:4173/companion-kit/docs/shepherds/
+# http://127.0.0.1:4173/companion-kit/docs/server-integration/
 # demo-only hot reload: npm run dev -w companion-kit-site
 ```
 
@@ -257,6 +266,88 @@ const dialogue = createDialogueSkill({
 ```
 
 The bird UI does **not** call dialogue unless you wire it in the host.
+
+## What you call
+
+Mount one host per companion. Do not wrap a cast in one `CompanionProvider`.
+
+```tsx
+import {
+  CompanionHost,
+  collectCompanionAnchors,
+  createCompanionController,
+  createCompanionCueBus,
+  createCompanionPrefsStore,
+  createDialogueSkill,
+  runStops,
+  writeCompanionQuietUntil,
+  COMPANION_QUIET_MS,
+} from '@ashrithhc/companion-react';
+
+const prefs = createCompanionPrefsStore({ key: 'myapp.companion' });
+const controller = createCompanionController();
+const bus = createCompanionCueBus();
+
+export function Guide({ pathname, waiting }: { pathname: string; waiting: number }) {
+  return (
+    <CompanionHost
+      primary
+      prefsStore={prefs}
+      controller={controller}
+      cueBus={bus}
+      menuLayout="ask"
+      pathname={pathname}
+      memory
+      waitingCount={waiting}
+      getMenuItems={() => [{ href: '/docs', label: 'Docs' }]}
+      getServices={() => [
+        { id: 'install', label: 'Show the install line', target: '#install', keywords: ['install'] },
+        {
+          id: 'copy',
+          label: 'Copy install line',
+          keywords: ['copy'],
+          run: async () => {
+            await navigator.clipboard.writeText('npm i @ashrithhc/companion-core @ashrithhc/companion-react');
+            return 'Copied';
+          },
+        },
+      ]}
+      onAsk={(query, ctx) => {
+        const skill = createDialogueSkill({
+          enabled: true,
+          endpoint: '/v1/companion/chat',
+          transport: {
+            async send(message) {
+              return `${ctx.pathname ?? ''}: ${message}`;
+            },
+          },
+        });
+        void controller
+          .whileBusy(() => skill.ask(query), { busy: 'work', success: 'cheer' })
+          .then((reply) => bus.show({ id: 'ask', text: reply }));
+      }}
+    />
+  );
+}
+
+async function direct(save: () => Promise<void>) {
+  await controller.goTo('#field', { hold: true });
+  await controller.whileBusy(save);
+  await runStops(controller, bus, [{ target: '#install', then: 'point', text: 'Install both packages.' }]);
+  writeCompanionQuietUntil(prefs.key, Date.now() + COMPANION_QUIET_MS);
+  collectCompanionAnchors(document.body);
+}
+```
+
+Longer pages: [docs/feature-catalog.md](docs/feature-catalog.md), [docs/shepherds.md](docs/shepherds.md), [docs/server-integration.md](docs/server-integration.md), [docs/page-services.md](docs/page-services.md), [docs/acts-and-menus.md](docs/acts-and-menus.md), [docs/multi-host-cast.md](docs/multi-host-cast.md), [docs/hotkeys.md](docs/hotkeys.md), [docs/portals.md](docs/portals.md), [docs/perches-and-idle-motion.md](docs/perches-and-idle-motion.md).
+
+Not in the kit:
+
+- No router. Pass `pathname` and `onNavigate`.
+- No secrets. The model key stays on your server.
+- No page reading. Copy text into `message` yourself.
+- No second tool menu. Fold tools into `getServices`.
+- No MCP client.
 
 ## What the host still owns
 

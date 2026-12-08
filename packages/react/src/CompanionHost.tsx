@@ -8,6 +8,7 @@ import {
   type CompanionActsConfig,
   type CompanionController,
   CompanionEngine,
+  type CompanionCueBus,
   type CompanionLook,
   type CompanionMemory,
   type CompanionMemorySpot,
@@ -20,6 +21,9 @@ import {
   createCompanionMemory,
   createCompanionPrefsStore,
   createDefaultPerchDefs,
+  COMPANION_QUIET_EVENT,
+  COMPANION_QUIET_MS,
+  companionQuietStorageKey,
   DEFAULT_HOME_PERCH_ID,
   DEFAULT_TOP_PERCH_ID,
   defaultCompanionPrefsStore,
@@ -31,15 +35,18 @@ import {
   ONE_SHOT_ACT_MS,
   type PerchId,
   type PortalId,
+  readCompanionQuietUntil,
   resolveCue,
   type SpeciesId,
   signatureFor,
   speciesForLook,
+  writeCompanionQuietUntil,
 } from '@ashrithhc/companion-core';
 import { type CSSProperties, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type ActionProvider,
+  type CompanionAskContext,
   type CompanionMenuContext,
   type CompanionMenuItem,
   type CompanionMode,
@@ -59,6 +66,7 @@ import {
 import { useCompanionContext } from './CompanionProvider.js';
 import { registerCompanionHotkey } from './hotkeyRegistry.js';
 import {
+  fulfillServiceRun,
   type GetServices,
   resolveServices,
   servicesToMenuItems,
@@ -164,8 +172,12 @@ export type CompanionHostProps = {
    * Plain text; host owns i18n.
    */
   menuOverview?: string | null;
-  /** Optional cue bubble text; when set, shown near the perch until cleared by host/TTL UI. */
+  /** Optional cue bubble text. Pass `null` to force an empty bubble. Omit it to let `cueBus` drive the bubble. */
   cueText?: string | null;
+  /** One bubble for this host. Ignored while `cueText` is passed. */
+  cueBus?: CompanionCueBus;
+  /** Spoken when a service `run` resolves and no cue bus is driving the bubble. */
+  onCue?: (text: string) => void;
   /** Dismiss handler for the cue bubble. */
   onCueDismiss?: () => void;
   /** Aria label for the cue dismiss control. */
@@ -187,10 +199,12 @@ export type CompanionHostProps = {
   kitItems?: CompanionKitItem[];
   /** Avatars offered by the `avatar` kit item. Default: all species. */
   avatarChoices?: readonly SpeciesId[];
-  /** Ask-bar fallback: called with the query when nothing matches the user's intent. */
-  onAsk?: (query: string) => void;
+  /** Ask-bar fallback. The second argument is where the person is and which services are listed. */
+  onAsk?: (query: string, ctx: CompanionAskContext) => void;
   /** User inactivity before the `idle` cue plays. 0 turns it off. Default 3 minutes. */
   idleMs?: number;
+  /** Called when the idle cue fires, so the host can phrase the heading. */
+  onIdle?: () => void;
   /** Menu copy (section headings, ask bar, kit items). */
   menuLabels?: CompanionHostMenuLabels;
   /** Move recently chosen places into a "Recent" section on long menus. Default false. */
@@ -302,7 +316,8 @@ function writeStored(key: string, value: unknown) {
   }
 }
 
-const QUIET_MS = 60 * 60 * 1000;
+/** Spots already offered in this document. A reload starts fresh; a remount does not nag twice. */
+const recalledThisDocument = new Set<string>();
 
 /** Compact restore control when the companion is hidden via prefs. */
 export function CompanionRestoreChip({
@@ -349,7 +364,9 @@ export function CompanionHost({
   menuLabel,
   hideLabel = 'Hide companion',
   menuOverview = null,
-  cueText = null,
+  cueText: cueTextProp,
+  cueBus,
+  onCue,
   onCueDismiss,
   cueDismissLabel = 'Dismiss',
   acts: actsProp,
@@ -362,6 +379,7 @@ export function CompanionHost({
   kitItems = ['hide'],
   avatarChoices = COMPANION_SPECIES_IDS,
   onAsk,
+  onIdle,
   idleMs = 180_000,
   menuLabels = {},
   showRecent = false,
@@ -397,6 +415,7 @@ export function CompanionHost({
   const [items, setItems] = useState<CompanionMenuItem[] | null>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [quietUntil, setQuietUntil] = useState(0);
+  const [busText, setBusText] = useState<string | null>(null);
   const [registryTick, setRegistryTick] = useState(0);
   const reducedMotion = usePrefersReducedMotion();
   const [recallSpot, setRecallSpot] = useState<CompanionMemorySpot | null>(null);
@@ -413,6 +432,15 @@ export function CompanionHost({
     [],
   );
   const controller = controllerProp ?? context?.controller ?? internal.controller;
+  const controllerRef = useRef(controller);
+  controllerRef.current = controller;
+  const cueBusRef = useRef(cueBus);
+  cueBusRef.current = cueBus;
+  const onCueRef = useRef(onCue);
+  onCueRef.current = onCue;
+  const onIdleRef = useRef(onIdle);
+  onIdleRef.current = onIdle;
+  const serviceLabelsRef = useRef<string[]>([]);
   const registry = context?.registry ?? internal.registry;
   // Kit defaults < the species' own cues (bob types while busy) < host config.
   const speciesCues = speciesForLook(lookProp ?? prefs?.look ?? COMPANION_LOOK_DEFAULT).cues;
@@ -464,15 +492,40 @@ export function CompanionHost({
   memoryRef.current = memory;
 
   const recentKey = `${prefsStore.key}.recent`;
-  const quietKey = `${prefsStore.key}.quietUntil`;
 
   useEffect(() => {
     setMounted(true);
     setPrefs(prefsStore.get());
     setRecentIds(readStored<string[]>(recentKey, []));
-    setQuietUntil(readStored<number>(quietKey, 0));
     return prefsStore.subscribe(setPrefs);
-  }, [prefsStore, recentKey, quietKey]);
+  }, [prefsStore, recentKey]);
+
+  useEffect(() => {
+    const key = companionQuietStorageKey(prefsStore.key);
+    setQuietUntil(readCompanionQuietUntil(prefsStore.key));
+    const onQuiet = (event: Event) => {
+      const detail = (event as CustomEvent<{ key?: string; until?: number }>).detail;
+      if (!detail || detail.key !== key || typeof detail.until !== 'number') return;
+      setQuietUntil(detail.until);
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === key) setQuietUntil(readCompanionQuietUntil(prefsStore.key));
+    };
+    window.addEventListener(COMPANION_QUIET_EVENT, onQuiet);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(COMPANION_QUIET_EVENT, onQuiet);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [prefsStore]);
+
+  useEffect(() => {
+    if (cueTextProp !== undefined || !cueBus) {
+      setBusText(null);
+      return;
+    }
+    return cueBus.subscribe((cue) => setBusText(cue?.text ?? null));
+  }, [cueBus, cueTextProp]);
 
   const quiet = quietUntil > Date.now();
   useEffect(() => {
@@ -487,6 +540,20 @@ export function CompanionHost({
   const look: CompanionLook = lookProp ?? prefs?.look ?? COMPANION_LOOK_DEFAULT;
   const speciesInfo = speciesForLook(look);
   const species = speciesInfo.id;
+  const cueControlled = cueTextProp !== undefined;
+  const activeCue = cueControlled ? (cueTextProp ?? null) : busText;
+  const showSpoken = useCallback(
+    (text: string) => {
+      const line = text.trim();
+      if (!line) return;
+      if (cueTextProp === undefined && cueBusRef.current) {
+        cueBusRef.current.show({ id: 'spoken', text: line });
+        return;
+      }
+      onCueRef.current?.(line);
+    },
+    [cueTextProp],
+  );
   /** Bigger species (dragon) grow the companion box; the engine anchors feet from it. */
   const drawSize = (speciesInfo.size ?? 1) * (sizeProp ?? 1);
   const sizeStyle = drawSize !== 1 ? ({ '--cp-size': drawSize } as CSSProperties) : undefined;
@@ -561,6 +628,9 @@ export function CompanionHost({
         onAct: (act) => {
           if (soundsRef.current) playCompanionSound(act);
         },
+        onActEnd: (act) => controllerRef.current.notify({ type: 'act', act }),
+        onArrive: (perchId) => controllerRef.current.notify({ type: 'arrive', perchId }),
+        onPerch: (perchId) => controllerRef.current.notify({ type: 'perch', perchId }),
         touchPage: touchPageRef.current,
       },
     );
@@ -627,13 +697,9 @@ export function CompanionHost({
       const mem = memoryRef.current;
       const spot = mem?.recall();
       if (!mem || !spot || spot.href === pathnameRef.current || openRef.current) return;
-      const flag = `${mem.key}.recalled`;
-      try {
-        if (window.sessionStorage.getItem(flag) === String(spot.at)) return;
-        window.sessionStorage.setItem(flag, String(spot.at));
-      } catch {
-        // No session storage: recall once per mount.
-      }
+      const flag = `${mem.key}:${spot.at}`;
+      if (recalledThisDocument.has(flag)) return;
+      recalledThisDocument.add(flag);
       runRecallRef.current();
     }, 1500);
     return () => clearTimeout(t);
@@ -641,10 +707,10 @@ export function CompanionHost({
 
   // The bubble waits behind a host cue bubble; its 9 s only run while it shows.
   useEffect(() => {
-    if (!recallSpot || cueText) return;
+    if (!recallSpot || activeCue) return;
     const t = setTimeout(() => setRecallSpot(null), 9000);
     return () => clearTimeout(t);
-  }, [recallSpot, cueText]);
+  }, [recallSpot, activeCue]);
 
   useEffect(() => {
     const engine = engineRef.current;
@@ -686,19 +752,15 @@ export function CompanionHost({
           }
           case 'goTo': {
             const el = typeof cmd.target === 'string' ? document.querySelector(cmd.target) : cmd.target;
-            if (el instanceof HTMLElement) {
-              setOpen(false);
-              void engine.goTo(el, { then: cmd.then, dwellMs: cmd.dwellMs });
-            }
-            break;
+            if (!(el instanceof HTMLElement)) return;
+            setOpen(false);
+            return engine.goTo(el, { then: cmd.then, dwellMs: cmd.dwellMs, hold: cmd.hold });
           }
           case 'portalTo':
             setOpen(false);
-            void engine.portalTo(cmd.id, { then: cmd.then, dwellMs: cmd.dwellMs });
-            break;
+            return engine.portalTo(cmd.id, { then: cmd.then, dwellMs: cmd.dwellMs, hold: cmd.hold });
           case 'home':
-            void engine.goHome();
-            break;
+            return engine.goHome();
           case 'remember':
             memoryRef.current?.remember(cmd.spot);
             break;
@@ -730,15 +792,16 @@ export function CompanionHost({
     const placesRes = resolveMenuItems({ getMenuItems: g, actionProvider: a }, ctx);
     const servicesRes = resolveServices(gs, ctx);
 
-    const finish = (places: CompanionMenuItem[], serviceItems: CompanionMenuItem[]) => {
+    const finish = (places: CompanionMenuItem[], serviceItems: CompanionMenuItem[], labels: string[]) => {
       if (!live) return;
+      serviceLabelsRef.current = labels;
       setItems([...page, ...serviceItems, ...places]);
     };
 
     const placesReady = Array.isArray(placesRes);
     const servicesReady = Array.isArray(servicesRes);
     if (placesReady && servicesReady) {
-      finish(placesRes, servicesToMenuItems(servicesRes));
+      finish(placesRes, servicesToMenuItems(servicesRes), servicesRes.map((s) => s.label));
       return () => {
         live = false;
       };
@@ -748,7 +811,7 @@ export function CompanionHost({
       placesReady ? Promise.resolve(placesRes) : placesRes,
       servicesReady ? Promise.resolve(servicesRes) : servicesRes,
     ]).then(
-      ([places, services]) => finish(places, servicesToMenuItems(services)),
+      ([places, services]) => finish(places, servicesToMenuItems(services), services.map((s) => s.label)),
       () => live && setItems(page),
     );
     return () => {
@@ -805,8 +868,8 @@ export function CompanionHost({
 
   // Cue bubble appears.
   useEffect(() => {
-    if (cueText) perform(actsRef.current.cue);
-  }, [cueText, perform]);
+    if (activeCue) perform(actsRef.current.cue);
+  }, [activeCue, perform]);
 
   // Route change (skip the first render).
   const firstPath = useRef(true);
@@ -830,6 +893,7 @@ export function CompanionHost({
         if (openRef.current || controller.isBusy()) return arm();
         const { act } = resolveCue(actsRef.current.idle);
         perform(actsRef.current.idle);
+        onIdleRef.current?.();
         idleAct = act && isLoopAct(act) ? act : null;
       }, idleMs);
     };
@@ -927,6 +991,20 @@ export function CompanionHost({
         target: item.target,
       });
     }
+    if (item.run) {
+      void (async () => {
+        try {
+          if (item.portalId) await controller.portalTo(item.portalId, { then: 'point' });
+          else if (item.target) await controller.goTo(item.target, { then: 'point' });
+          const text = await fulfillServiceRun(item.run!, controller);
+          showSpoken(text);
+        } catch (err) {
+          const line = err instanceof Error && err.message ? err.message : 'Could not finish';
+          showSpoken(line);
+        }
+      })();
+      return;
+    }
     const cue = (item.act ?? actsRef.current.select) as ActCue;
     const { act } = resolveCue(cue);
     // `signature` plays the species' own act, which has its own length.
@@ -954,9 +1032,8 @@ export function CompanionHost({
             label: quiet ? (menuLabels.wake ?? 'Wake up') : (menuLabels.quiet ?? 'Quiet for 1 hour'),
             checked: quiet,
             onSelect: () => {
-              const until = quiet ? 0 : Date.now() + QUIET_MS;
-              setQuietUntil(until);
-              writeStored(quietKey, until);
+              const until = quiet ? 0 : Date.now() + COMPANION_QUIET_MS;
+              writeCompanionQuietUntil(prefsStore.key, until);
               setOpen(false);
             },
           },
@@ -1011,7 +1088,14 @@ export function CompanionHost({
             onAsk
               ? (q) => {
                   setOpen(false);
-                  onAsk(q);
+                  onAsk(q, {
+                    mode,
+                    pathname,
+                    species,
+                    look,
+                    data: menuContext,
+                    serviceLabels: serviceLabelsRef.current,
+                  });
                 }
               : undefined
           }
@@ -1086,7 +1170,7 @@ export function CompanionHost({
         </span>
       ) : null}
       {menu}
-      {cueText
+      {activeCue
         ? createPortal(
             <div
               className="cp-cue"
@@ -1097,12 +1181,23 @@ export function CompanionHost({
                 left: corner === 'bl' ? '1.25rem' : undefined,
               }}
             >
-              {onCueDismiss ? (
-                <button type="button" className="cp-cue-dismiss" aria-label={cueDismissLabel} onClick={onCueDismiss}>
+              {cueControlled ? (
+                onCueDismiss ? (
+                  <button type="button" className="cp-cue-dismiss" aria-label={cueDismissLabel} onClick={onCueDismiss}>
+                    ×
+                  </button>
+                ) : null
+              ) : (
+                <button
+                  type="button"
+                  className="cp-cue-dismiss"
+                  aria-label={cueDismissLabel}
+                  onClick={() => cueBus?.dismiss()}
+                >
                   ×
                 </button>
-              ) : null}
-              <span style={{ paddingRight: onCueDismiss ? 14 : 0 }}>{cueText}</span>
+              )}
+              <span style={{ paddingRight: cueControlled && !onCueDismiss ? 0 : 14 }}>{activeCue}</span>
             </div>,
             document.body,
           )

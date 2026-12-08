@@ -81,6 +81,16 @@ type Options = {
   onSettle?: (anchor: BirdAnchor) => void;
   /** Called when a one-shot act starts (the host plays its sound, if any). */
   onAct?: (act: OneShotAct) => void;
+  /** Called once when a `goTo` / `portalTo` visit has landed on the visit perch. */
+  onArrive?: (perchId: PerchId) => void;
+  /** Called when the settled perch id changes. */
+  onPerch?: (perchId: PerchId) => void;
+  /**
+   * Called when a one-shot finishes. Also called immediately when the one-shot
+   * is skipped (still motion, or a one-shot asked for while travelling) so a
+   * script waiting on the gesture does not stall. Loops do not emit this.
+   */
+  onActEnd?: (act: OneShotAct) => void;
   /**
    * Let acts touch the host page: a `stomp` jiggles the perch element a few px.
    * Default false.
@@ -203,7 +213,13 @@ export class CompanionEngine {
   private pendingLoop: LoopAct | null = null;
   private loopRaf = 0;
   private visitDwell = 5000;
+  /** When true, a visit perch does not schedule its return-home timer. */
+  private visitHold = false;
   private onAct?: (act: OneShotAct) => void;
+  private onArrive?: (perchId: PerchId) => void;
+  private onPerch?: (perchId: PerchId) => void;
+  private onActEnd?: (act: OneShotAct) => void;
+  private lastPerchNotice: PerchId | null = null;
   private touchPage: boolean;
   /** Rest form shown now (`data-form`), and the viewBox y gripping the perch. */
   private form: string | null = null;
@@ -232,6 +248,9 @@ export class CompanionEngine {
     this.species = getSpecies(opts.species ?? 'parrot');
     this.onSettle = opts.onSettle;
     this.onAct = opts.onAct;
+    this.onArrive = opts.onArrive;
+    this.onPerch = opts.onPerch;
+    this.onActEnd = opts.onActEnd;
     this.touchPage = !!opts.touchPage;
     this.follower = els.follower ?? null;
     this.flip = this.restFacing();
@@ -401,14 +420,19 @@ export class CompanionEngine {
    * motion. No-op while travelling or in still mode.
    */
   play(act: CompanionAct): void {
-    if (this.destroyed || this.motion === 'still') return;
+    if (this.destroyed) return;
     if (act === 'signature') act = signatureFor(this.species.id);
     if (isLoopAct(act)) {
+      if (this.motion === 'still') return;
       if (this.flying) this.pendingLoop = act;
       else this.startLoop(act);
       return;
     }
-    if (this.flying) return;
+    // One-shots that will not play still finish, so a waiting script can move on.
+    if (this.motion === 'still' || this.flying) {
+      this.onActEnd?.(act);
+      return;
+    }
     const hadLoop = this.stopLoop(true);
     this.clearLifeClasses();
     this.reacting = true;
@@ -422,6 +446,7 @@ export class CompanionEngine {
     }
     this.later(() => {
       this.reacting = false;
+      this.onActEnd?.(act);
       if (!this.paused && !this.flying && !this.loopAct) {
         this.scheduleIdle(900);
         if (hadLoop) this.scheduleAmbient();
@@ -449,8 +474,12 @@ export class CompanionEngine {
    * Travel to an element (it becomes a temporary perch: its top edge, centred),
    * perform `then` on arrival, and head home after `dwellMs` (default 5 s).
    */
-  async goTo(target: HTMLElement, opts: { then?: CompanionAct; dwellMs?: number } = {}): Promise<void> {
+  async goTo(
+    target: HTMLElement,
+    opts: { then?: CompanionAct; dwellMs?: number; hold?: boolean } = {},
+  ): Promise<void> {
     if (this.destroyed) return;
+    this.visitHold = !!opts.hold;
     this.visitDwell = opts.dwellMs ?? 5000;
     this.registry.byId[VISIT_PERCH_ID] = {
       id: VISIT_PERCH_ID,
@@ -460,7 +489,10 @@ export class CompanionEngine {
       element: target,
     };
     await this.travel(VISIT_PERCH_ID);
-    if (this.at === VISIT_PERCH_ID && !this.flying && opts.then) this.play(opts.then);
+    if (this.at === VISIT_PERCH_ID && !this.flying) {
+      if (opts.then) this.play(opts.then);
+      this.onArrive?.(VISIT_PERCH_ID);
+    }
   }
 
   /**
@@ -468,7 +500,10 @@ export class CompanionEngine {
    * (or snap when still / reduced-motion) → exit swirl. Then optional `then`
    * act and home after `dwellMs` like `goTo`.
    */
-  async portalTo(id: PortalId, opts: { then?: CompanionAct; dwellMs?: number } = {}): Promise<void> {
+  async portalTo(
+    id: PortalId,
+    opts: { then?: CompanionAct; dwellMs?: number; hold?: boolean } = {},
+  ): Promise<void> {
     if (this.destroyed) return;
     const portal = getPortal(this.portals, id);
     if (!portal) return;
@@ -485,6 +520,7 @@ export class CompanionEngine {
       if (this.destroyed) return;
     }
 
+    this.visitHold = !!opts.hold;
     this.visitDwell = opts.dwellMs ?? 5000;
     this.registry.byId[VISIT_PERCH_ID] = {
       id: VISIT_PERCH_ID,
@@ -504,7 +540,10 @@ export class CompanionEngine {
       this.bird.classList.remove('cp-portal-exit');
     }
 
-    if (this.at === VISIT_PERCH_ID && !this.flying && opts.then) this.play(opts.then);
+    if (this.at === VISIT_PERCH_ID && !this.flying) {
+      if (opts.then) this.play(opts.then);
+      this.onArrive?.(VISIT_PERCH_ID);
+    }
   }
 
   /** Head back to the home perch (e.g. after `goTo`). */
@@ -887,7 +926,11 @@ export class CompanionEngine {
     if (animate && this.species.locomotion === 'roll') this.rollFace();
     this.flying = false;
     this.at = name;
-    if (name !== VISIT_PERCH_ID) delete this.registry.byId[VISIT_PERCH_ID];
+    if (name !== VISIT_PERCH_ID) {
+      delete this.registry.byId[VISIT_PERCH_ID];
+      this.visitHold = false;
+    }
+    this.notePerch(name);
     setPerchShown(this.registry, name);
     if (this.loopAct !== 'pace' && this.pendingLoop !== 'pace') this.applyRestForm(animate);
     // Land facing the way it flew, then turn to face the page (the CSS transition animates the turn).
@@ -914,6 +957,13 @@ export class CompanionEngine {
       this.pendingLoop = null;
       if (this.motion !== 'still') this.startLoop(loop);
     }
+  }
+
+  /** Settled perch changed. Scroll/resize snaps do not count. */
+  private notePerch(id: PerchId) {
+    if (this.lastPerchNotice === id) return;
+    this.lastPerchNotice = id;
+    this.onPerch?.(id);
   }
 
   private applyMotion() {
@@ -961,7 +1011,8 @@ export class CompanionEngine {
     clearTimeout(this.ambientTimer);
     if (this.paused || this.flying || this.destroyed) return;
     if (this.at === VISIT_PERCH_ID) {
-      // A goTo visit ends on its own in every motion mode.
+      // A held visit stays until the next trip or goHome. Every motion mode.
+      if (this.visitHold) return;
       this.ambientTimer = setTimeout(() => {
         if (!this.paused && !this.flying && this.at === VISIT_PERCH_ID) void this.goHome();
       }, this.visitDwell);

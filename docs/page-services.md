@@ -38,7 +38,7 @@ function servicesForPath(pathname: string | null | undefined): CompanionService[
 
 | API | Role |
 |---|---|
-| `CompanionService` | `{ id, label, href?, target?, portalId?, hint?, … }` |
+| `CompanionService` | `{ id, label, href?, target?, portalId?, keywords?, disabled?, run?, … }` |
 | `getServices(ctx)` | Sync or async list for `pathname` / `menuContext` / mode |
 | `servicesToMenuItems` | Map into menu rows (`section: 'page'`) |
 | `goToCompanionService` | `portalTo` → `goTo(target)` → `navigate` / `onSelect` |
@@ -46,13 +46,23 @@ function servicesForPath(pathname: string | null | undefined): CompanionService[
 
 ## Select behaviour
 
+When `run` is set:
+
+1. Do not also call `onSelect`.
+2. If `portalId` or `target` is set, await that trip (`point`).
+3. `fulfillServiceRun` runs the promise inside `whileBusy` and trims the string.
+4. The trimmed string is spoken on `cueBus` when the bubble is bus-driven, otherwise `onCue`.
+5. A rejection speaks `Error.message` when that message is non-empty, otherwise `Could not finish`.
+
+When `run` is absent:
+
 1. Play the item / host `select` cue.
 2. If `portalId` or `target` is set, the companion travels there (`point`).
 3. `onSelect` if present; otherwise `onNavigate(href)`.
 
-Use `href` for route changes. Use `target` / `portalId` for same-page anchors
-(compose box, rail, …). Combining both is fine when the destination stays on
-the current document.
+Use `href` for route changes. Omit `href` when the row should only travel or only run. Use `target` / `portalId` for same-page anchors (compose box, rail, …). Combining `href` with a target is fine when the destination stays on the current document.
+
+`goTo` and `portalTo` take `hold: true` to skip the default five-second return home. The next trip or `goHome` ends the hold. `dwellMs` applies only when `hold` is not set.
 
 ## Menu assembly
 

@@ -63,6 +63,41 @@ describe('companion controller', () => {
     assert.deepEqual(log[3], { type: 'portalTo', id: 'dock', then: 'breatheFire', dwellMs: undefined });
   });
 
+  it('resolves travel immediately when nothing is subscribed', async () => {
+    const c = createCompanionController();
+    await c.goTo('#x');
+    await c.portalTo('dock');
+    await c.goHome();
+  });
+
+  it('waits to resolve travel until the subscriber finishes', async () => {
+    const c = createCompanionController();
+    let release!: () => void;
+    c.subscribe((cmd) => {
+      if (cmd.type === 'goTo') return new Promise<void>((r) => (release = r));
+    });
+    let done = false;
+    const pending = c.goTo('#stay', { hold: true }).then(() => {
+      done = true;
+    });
+    await Promise.resolve();
+    assert.equal(done, false);
+    release();
+    await pending;
+    assert.equal(done, true);
+  });
+
+  it('forwards hold on the travel command', () => {
+    const { c, log } = record();
+    void c.goTo('#x', { hold: true, dwellMs: 50 });
+    const cmd = log.at(-1);
+    assert.equal(cmd?.type, 'goTo');
+    if (cmd?.type === 'goTo') {
+      assert.equal(cmd.hold, true);
+      assert.equal(cmd.dwellMs, 50);
+    }
+  });
+
   it('forwards remember and recall', () => {
     const c = createCompanionController();
     const got: CompanionCommand[] = [];

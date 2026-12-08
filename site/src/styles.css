@@ -730,6 +730,155 @@ a {
   margin: 0;
 }
 
+.roster-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.roster-chord {
+  margin: 0;
+  max-width: 36rem;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.shepherds {
+  margin-top: 2.5rem;
+}
+
+.shepherds-head h2 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  letter-spacing: -0.03em;
+}
+
+.shepherds-head p,
+.shepherd-muted {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.shepherds-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.25rem 0;
+}
+
+.shepherds-tabs .btn {
+  min-height: 2.4rem;
+}
+
+.shepherds-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 800px) {
+  .shepherds-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.shepherd-card {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  padding: 1rem 1.1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+}
+
+.shepherd-card h3,
+.shepherd-card h4 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.shepherd-card label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.shepherd-card input {
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: 500 1rem var(--font);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.shepherd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.shepherd-actions .btn {
+  min-height: 2.4rem;
+  padding: 0 0.9rem;
+  font-size: 0.92rem;
+}
+
+.shepherd-alert {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: var(--cp-host-warn-bg);
+  color: var(--cp-host-warn-fg);
+  font-weight: 600;
+}
+
+.pin-landmark,
+.note-row {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wizard-steps li {
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-soft);
+}
+
+.wizard-steps li[aria-current='step'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.delete-dialog {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.delete-dialog p {
+  margin: 0;
+}
+
 @keyframes arrive {
   from {
     opacity: 0;

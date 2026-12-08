@@ -1,6 +1,7 @@
 export {
   type ActionProvider,
   type CompanionActionRegistry,
+  type CompanionAskContext,
   type CompanionMenuContext,
   type CompanionMenuItem,
   type CompanionMenuSection,
@@ -16,6 +17,7 @@ export {
   type GetServices,
   type GoToCompanionServiceOptions,
   goToCompanionService,
+  fulfillServiceRun,
   resolveServices,
   servicesToMenuItems,
 } from './services.js';
@@ -71,6 +73,19 @@ export {
 } from './hotkeyRegistry.js';
 
 export { CompanionSettingsSection } from './CompanionSettings.js';
+
+export {
+  collectCompanionAnchors,
+  firstAlert,
+  markTarget,
+  nextInvalidControl,
+  runBusy,
+  runStops,
+  watchFocus,
+  type BusyLines,
+  type CompanionAnchors,
+  type ShepherdStop,
+} from './shepherds.js';
 
 export {
   createDialogueSkill,
@@ -145,16 +160,23 @@ export {
   DEFAULT_COMPANION_HOTKEY,
   LOOP_ACTS,
   ONE_SHOT_ACTS,
+  COMPANION_QUIET_EVENT,
+  COMPANION_QUIET_MS,
+  companionQuietStorageKey,
   competesForDefaultHotkey,
   eventMatchesHotkey,
   isEditableKeyboardTarget,
   parseHotkey,
   pickDefaultHotkeyTarget,
+  readCompanionQuietUntil,
+  writeCompanionQuietUntil,
   type ActCue,
   type CompanionAct,
   type CompanionActEvent,
   type CompanionActsConfig,
   type CompanionController,
+  type CompanionListener,
+  type CompanionNotice,
   type HotkeyEventLike,
   type HotkeyMountCandidate,
   type HotkeyParts,

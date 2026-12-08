@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { goToCompanionService, servicesToMenuItems, type CompanionService } from '../services.js';
+import { fulfillServiceRun, goToCompanionService, servicesToMenuItems, type CompanionService } from '../services.js';
 
 describe('servicesToMenuItems', () => {
   it('maps services into the page section with travel fields', () => {
@@ -15,6 +15,40 @@ describe('servicesToMenuItems', () => {
     assert.deepEqual(items[0].keywords, ['atlas']);
     assert.equal(items[1].target, '#compose');
     assert.equal(items[1].portalId, 'dock');
+  });
+
+  it('copies run onto the menu row', () => {
+    const run = () => Promise.resolve('Copied');
+    const items = servicesToMenuItems([{ id: 'copy', label: 'Copy install line', run }]);
+    assert.equal(items[0]?.run, run);
+  });
+});
+
+describe('fulfillServiceRun', () => {
+  it('trims the spoken line', async () => {
+    const text = await fulfillServiceRun(
+      () => Promise.resolve('  Copied  '),
+      { whileBusy: (work) => (typeof work === 'function' ? work() : work) },
+    );
+    assert.equal(text, 'Copied');
+  });
+
+  it('rejects with the run error after whileBusy', async () => {
+    await assert.rejects(
+      fulfillServiceRun(
+        () => Promise.reject(new Error('Could not copy')),
+        {
+          whileBusy: async (work) => {
+            try {
+              return await (typeof work === 'function' ? work() : work);
+            } catch (err) {
+              throw err;
+            }
+          },
+        },
+      ),
+      /Could not copy/,
+    );
   });
 });
 
