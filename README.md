@@ -32,10 +32,15 @@ Local preview:
 
 ```bash
 npm run build:site
-# docs + demo artifact:
-python3 -m http.server 4173 --directory site/dist
-# then open http://127.0.0.1:4173/ and http://127.0.0.1:4173/demo/
-# also /docs/feature-catalog/ /docs/shepherds/ /docs/server-integration/
+# Docs home, with the same /companion-kit/ prefix GitHub Pages uses
+# (the demo's scripts are rooted there):
+mkdir -p /tmp/pages && ln -sfn "$PWD/site/dist" /tmp/pages/companion-kit
+python3 -m http.server 4173 --directory /tmp/pages
+# http://127.0.0.1:4173/companion-kit/
+# http://127.0.0.1:4173/companion-kit/demo/
+# http://127.0.0.1:4173/companion-kit/docs/feature-catalog/
+# http://127.0.0.1:4173/companion-kit/docs/shepherds/
+# http://127.0.0.1:4173/companion-kit/docs/server-integration/
 # demo-only hot reload: npm run dev -w companion-kit-site
 ```
 

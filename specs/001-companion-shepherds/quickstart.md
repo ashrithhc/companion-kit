@@ -20,18 +20,19 @@ Expected: both exit 0. Tests cover awaitable travel with a fake subscriber, hold
 
 ```bash
 npm run build:site
-python3 -m http.server 4173 --directory site/dist
+mkdir -p /tmp/pages && ln -sfn "$PWD/site/dist" /tmp/pages/companion-kit
+python3 -m http.server 4173 --directory /tmp/pages
 ```
 
-Open:
+The demo's scripts use the Pages prefix `/companion-kit/`. Open:
 
-- `http://127.0.0.1:4173/` — docs home includes "What you call"
-- `http://127.0.0.1:4173/demo/` — cast, "Introduce the cast", "Try shepherds"
-- `http://127.0.0.1:4173/docs/feature-catalog/`
-- `http://127.0.0.1:4173/docs/shepherds/`
-- `http://127.0.0.1:4173/docs/server-integration/`
+- `http://127.0.0.1:4173/companion-kit/` — docs home includes "What you call"
+- `http://127.0.0.1:4173/companion-kit/demo/` — cast, "Introduce the cast", "Try shepherds"
+- `http://127.0.0.1:4173/companion-kit/docs/feature-catalog/`
+- `http://127.0.0.1:4173/companion-kit/docs/shepherds/`
+- `http://127.0.0.1:4173/companion-kit/docs/server-integration/`
 
-"Open the demo" on `/` goes to `/demo/` on this local server. Production Pages prefixes `/companion-kit/`.
+"Open the demo" on the docs home goes to `/companion-kit/demo/`.
 
 ## Demo script
 
