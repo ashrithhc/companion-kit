@@ -43,6 +43,8 @@ export type CompanionMenuItem = {
   target?: string;
   /** Named portal id; preferred over `target` when both are set. */
   portalId?: PortalId;
+  /** Spoken result. When set, the host runs this instead of `onSelect`. */
+  run?: () => Promise<string>;
 };
 
 export type CompanionMenuContext = {
@@ -54,6 +56,11 @@ export type CompanionMenuContext = {
   look?: CompanionLook;
   /** Whatever the host passes as `menuContext` (selection, role, plan, …). */
   data?: Record<string, unknown>;
+};
+
+/** Passed to `onAsk` with the typed query. `serviceLabels` are the offerings shown for this menu. */
+export type CompanionAskContext = CompanionMenuContext & {
+  serviceLabels: string[];
 };
 
 /** Items for the menu. May be async; the menu shows a loading row meanwhile. */

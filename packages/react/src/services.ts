@@ -22,6 +22,8 @@ export type CompanionService = {
   disabled?: boolean | string;
   act?: CompanionAct | 'react' | 'none';
   onSelect?: () => void;
+  /** Promise whose resolved text is spoken after travel. Replaces `onSelect` when set. */
+  run?: () => Promise<string>;
 };
 
 export type GetServices = (
@@ -51,6 +53,7 @@ export function servicesToMenuItems(
     disabled: s.disabled,
     act: s.act,
     onSelect: s.onSelect,
+    run: s.run,
     target: s.target,
     portalId: s.portalId,
     section,
@@ -76,6 +79,18 @@ export function goToCompanionService(
     return;
   }
   if (service.href && opts.navigate) opts.navigate(service.href);
+}
+
+/**
+ * Run a service's spoken result inside `whileBusy` and return the trimmed line.
+ * Rejection is the run's own error, after the error gesture has been asked for.
+ */
+export async function fulfillServiceRun(
+  run: () => Promise<string>,
+  controller: Pick<CompanionController, 'whileBusy'>,
+): Promise<string> {
+  const text = await controller.whileBusy(run);
+  return text.trim();
 }
 
 /** Await sync or async service lists (same shape as `GetMenuItems`). */
