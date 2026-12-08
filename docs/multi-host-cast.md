@@ -44,3 +44,21 @@ menu, and prefs. The kit does not ship a cast wrapper; hosts compose hosts.
 ```
 
 Snake-like companions use the **cobra** species (`look="olive"` / `"sand"`).
+
+## Quiet everyone
+
+Menu Quiet writes one host's mark. It does not set `prefs.motion` to `still`, so a later wake restores the saved motion. The storage key is `` `${prefsKey}.quietUntil` ``. `0` means awake. The write dispatches `companion:quiet` in this tab; the mounted host already listens, including the `storage` event for other tabs.
+
+```ts
+import { COMPANION_QUIET_MS, writeCompanionQuietUntil } from '@ashrithhc/companion-react';
+
+for (const store of castPrefs) {
+  writeCompanionQuietUntil(store.key, Date.now() + COMPANION_QUIET_MS);
+}
+```
+
+Pass `0` to wake. On `/demo/`, **Quiet everyone** and **Wake everyone** loop the cast. One member's own menu Quiet still affects only that member.
+
+## Stage director
+
+There is no `createCast`. The demo button **Introduce the cast** lives in `site/src/App.tsx`. It `runStops` the lead across `#spot-cloud` (`staffFlare`), `#spot-top-end`, and `#spot-mid-end`, then `play('signature')` down the roster. Members with `visible: false` are skipped. Signatures on different controllers overlap in waves of four and wait on the act-end notice, not a hand-tuned timeout. A second press starts a new `runStops` on the lead, which cancels his previous tour. Do not share one `CompanionProvider` or one cue bus across the cast. Two scripted bubbles at once are not part of this page.

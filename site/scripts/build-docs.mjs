@@ -12,19 +12,28 @@ const siteRoot = join(__dirname, '..');
 const repoRoot = join(siteRoot, '..');
 const outDir = join(siteRoot, 'dist');
 const readmePath = join(repoRoot, 'README.md');
-const repoBlob = 'https://github.com/ashrithhc/companion-kit/blob/ahc/nov26';
+const repoBlob = 'https://github.com/ashrithhc/companion-kit/blob/main';
 const demoUrl = '/companion-kit/demo/';
 const pagesRoot = '/companion-kit/';
+const pagesDocs = {
+  'docs/feature-catalog.md': '/companion-kit/docs/feature-catalog/',
+  'docs/shepherds.md': '/companion-kit/docs/shepherds/',
+  'docs/server-integration.md': '/companion-kit/docs/server-integration/',
+  'feature-catalog.md': '/companion-kit/docs/feature-catalog/',
+  'shepherds.md': '/companion-kit/docs/shepherds/',
+  'server-integration.md': '/companion-kit/docs/server-integration/',
+};
 
-/* Drop stale root asset folders from older single-app builds. */
-await rm(join(outDir, 'assets'), { recursive: true, force: true });
-
-const md = await readFile(readmePath, 'utf8');
-let body = marked.parse(md, { async: false });
-
-body = body.replace(/href="([^"]+)"/g, (full, href) => {
-  if (/^(https?:|mailto:|#|\/)/i.test(href)) return full;
-  const clean = href.replace(/^\.\//, '');
+function rewriteHref(href, fromDocs) {
+  if (/^(https?:|mailto:|#|\/)/i.test(href)) return href;
+  let clean = href.replace(/^\.\//, '');
+  if (pagesDocs[clean]) return pagesDocs[clean];
+  if (clean === '../README.md') clean = 'README.md';
+  else if (fromDocs && !clean.includes('/') && clean.endsWith('.md')) {
+    const nested = `docs/${clean}`;
+    if (pagesDocs[nested]) return pagesDocs[nested];
+    clean = nested;
+  }
   if (
     clean.startsWith('packages/') ||
     clean.startsWith('docs/') ||
@@ -33,9 +42,20 @@ body = body.replace(/href="([^"]+)"/g, (full, href) => {
     clean === 'LICENSE' ||
     clean.endsWith('.md')
   ) {
-    return `href="${repoBlob}/${clean}"`;
+    return `${repoBlob}/${clean}`;
   }
-  return full;
+  return href;
+}
+
+/* Drop stale root asset folders from older single-app builds. */
+await rm(join(outDir, 'assets'), { recursive: true, force: true });
+
+const md = await readFile(readmePath, 'utf8');
+let body = marked.parse(md, { async: false });
+
+body = body.replace(/href="([^"]+)"/g, (full, href) => {
+  const next = rewriteHref(href, false);
+  return next === href ? full : `href="${next}"`;
 });
 
 /* Pull the README title + intro out of the body so the page can show them as a hero. */
@@ -333,7 +353,102 @@ ${body}
 </html>
 `;
 
+function articleHtml(markdown, fromDocs) {
+  let article = marked.parse(markdown, { async: false });
+  article = article.replace(/href="([^"]+)"/g, (full, href) => {
+    const next = rewriteHref(href, fromDocs);
+    return next === href ? full : `href="${next}"`;
+  });
+  const ids = new Set();
+  const slug = (inner) => {
+    const base =
+      inner
+        .replace(/<[^>]+>/g, '')
+        .replace(/&[a-z#0-9]+;/gi, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'section';
+    let id = base;
+    for (let i = 2; ids.has(id); i++) id = `${base}-${i}`;
+    ids.add(id);
+    return id;
+  };
+  article = article.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_, level, inner) => {
+    const id = slug(inner);
+    return `<h${level} id="${id}"><a class="anchor" href="#${id}">${inner}</a></h${level}>`;
+  });
+  return article;
+}
+
+function docPage(title, article) {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title} · companion-kit</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f2f4f8; --ink: #17192e; --ink-soft: #565a75; --line: #d9dce6;
+        --signal: #3d3df0; --code-bg: #1d2040; --code-ink: #e6e8ff;
+        --font: 'Bricolage Grotesque', system-ui, sans-serif;
+        --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      }
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font-family: var(--font); font-size: 1.0625rem; line-height: 1.6; color: var(--ink); background: var(--paper); }
+      a { color: var(--signal); }
+      :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+      .page { max-width: 52rem; margin: 0 auto; padding: 0 clamp(1rem, 3vw, 2rem) 4rem; }
+      .topbar { display: flex; align-items: center; justify-content: space-between; padding: 1.25rem 0; }
+      .wordmark { font-weight: 800; letter-spacing: -0.03em; color: var(--ink); text-decoration: none; }
+      .topnav { display: flex; gap: 1.25rem; }
+      .topnav a { color: var(--ink-soft); text-decoration: none; font-weight: 500; }
+      .readme h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -0.04em; line-height: 1.05; }
+      .readme h2 { margin-top: 2.2rem; letter-spacing: -0.03em; }
+      .readme table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+      .readme th, .readme td { border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; }
+      .readme code { font-family: var(--mono); font-size: 0.88em; }
+      .readme pre { overflow-x: auto; padding: 1rem; border-radius: 12px; background: var(--code-bg); color: var(--code-ink); }
+      .readme pre code { color: inherit; }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <a class="wordmark" href="${pagesRoot}">companion-kit</a>
+        <nav class="topnav" aria-label="Site">
+          <a href="${pagesRoot}">Docs</a>
+          <a href="${demoUrl}">Demo</a>
+        </nav>
+      </header>
+      <article class="readme">
+${article}
+      </article>
+    </div>
+  </body>
+</html>
+`;
+}
+
 await mkdir(outDir, { recursive: true });
 await writeFile(join(outDir, 'index.html'), html, 'utf8');
 await writeFile(join(outDir, '.nojekyll'), '', 'utf8');
-console.log('Wrote dist/index.html (docs) + .nojekyll');
+
+const published = [
+  ['docs/feature-catalog.md', 'feature-catalog', 'Feature catalog'],
+  ['docs/shepherds.md', 'shepherds', 'Shepherds'],
+  ['docs/server-integration.md', 'server-integration', 'Server integration'],
+];
+for (const [file, slug, title] of published) {
+  const source = await readFile(join(repoRoot, file), 'utf8');
+  const dir = join(outDir, 'docs', slug);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'index.html'), docPage(title, articleHtml(source, true)), 'utf8');
+}
+console.log('Wrote dist/index.html, dist/docs/{feature-catalog,shepherds,server-integration}/, .nojekyll');
