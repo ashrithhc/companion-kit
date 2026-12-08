@@ -23,6 +23,54 @@ export type CompanionPrefsStore = {
 const DEFAULT_KEY = 'companion.prefs';
 const EVENT = 'companion:prefs';
 
+/** How long the menu's "Quiet for 1 hour" lasts. */
+export const COMPANION_QUIET_MS = 60 * 60 * 1000;
+
+/** Same-tab signal fired by `writeCompanionQuietUntil`. `detail` is `{ key, until }`. */
+export const COMPANION_QUIET_EVENT = 'companion:quiet';
+
+/** Storage key for one companion's quiet mark. Does not change saved motion. */
+export function companionQuietStorageKey(prefsKey: string): string {
+  return `${prefsKey}.quietUntil`;
+}
+
+/** Epoch ms when quiet ends, or 0 when awake / unset. */
+export function readCompanionQuietUntil(prefsKey: string, storage?: PrefsStorage | null): number {
+  const store = storage === undefined ? browserStorage() : storage;
+  if (!store) return 0;
+  try {
+    const raw = store.getItem(companionQuietStorageKey(prefsKey));
+    if (!raw) return 0;
+    const n = JSON.parse(raw) as unknown;
+    return typeof n === 'number' && Number.isFinite(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Persist a quiet mark and tell mounted hosts on this page.
+ * `until` of 0 clears it. Does not write `motion`.
+ */
+export function writeCompanionQuietUntil(
+  prefsKey: string,
+  until: number,
+  storage?: PrefsStorage | null,
+): void {
+  const key = companionQuietStorageKey(prefsKey);
+  const store = storage === undefined ? browserStorage() : storage;
+  if (store) {
+    try {
+      store.setItem(key, JSON.stringify(until));
+    } catch {
+      // Storage blocked: the event still updates mounted hosts.
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(COMPANION_QUIET_EVENT, { detail: { key, until } }));
+  }
+}
+
 function normalizeMotion(value: unknown): CompanionMotion {
   return value === 'calm' || value === 'still' ? value : 'lively';
 }

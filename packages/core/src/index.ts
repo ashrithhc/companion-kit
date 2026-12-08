@@ -92,7 +92,10 @@ export {
   createCompanionController,
   type CompanionCommand,
   type CompanionController,
+  type CompanionListener,
+  type CompanionNotice,
   type CompanionTarget,
+  type TravelOpts,
   type WhileBusyOptions,
 } from './controller.js';
 
@@ -164,12 +167,17 @@ export {
 } from './perches.js';
 
 export {
+  COMPANION_QUIET_EVENT,
+  COMPANION_QUIET_MS,
+  companionQuietStorageKey,
   createCompanionPrefsStore,
   defaultCompanionPrefsStore,
   getCompanionPrefs,
   parseCompanionPrefs,
+  readCompanionQuietUntil,
   setCompanionPrefs,
   subscribeCompanionPrefs,
+  writeCompanionQuietUntil,
   type CompanionPrefsStore,
   type PrefsStorage,
 } from './prefs.js';
