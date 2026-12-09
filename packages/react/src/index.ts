@@ -69,13 +69,6 @@ export {
   type CompanionPerchTarget,
 } from './CompanionHost.js';
 
-export {
-  dispatchCompanionHotkey,
-  registerCompanionHotkey,
-  resolveCompanionHotkeyMount,
-  type CompanionHotkeyMount,
-} from './hotkeyRegistry.js';
-
 export { CompanionSettingsSection, type CompanionSettingsLabels } from './CompanionSettings.js';
 
 export {
@@ -201,17 +194,11 @@ export {
   COMPANION_ACTS,
   createCompanionController,
   DEFAULT_COMPANION_ACTS,
-  DEFAULT_COMPANION_HOTKEY,
   LOOP_ACTS,
   ONE_SHOT_ACTS,
   COMPANION_QUIET_EVENT,
   COMPANION_QUIET_MS,
   companionQuietStorageKey,
-  competesForDefaultHotkey,
-  eventMatchesHotkey,
-  isEditableKeyboardTarget,
-  parseHotkey,
-  pickDefaultHotkeyTarget,
   readCompanionQuietUntil,
   writeCompanionQuietUntil,
   type ActCue,
@@ -221,9 +208,6 @@ export {
   type CompanionController,
   type CompanionListener,
   type CompanionNotice,
-  type HotkeyEventLike,
-  type HotkeyMountCandidate,
-  type HotkeyParts,
   type LoopAct,
   type OneShotAct,
   type WhileBusyOptions,

@@ -17,7 +17,6 @@ See the [repo README](../../README.md) and [feature catalog](../../docs/feature-
 | Acts | `DEFAULT_COMPANION_ACTS`, `COMPANION_ACTS`, `mergeCompanionActs` |
 | Prefs | `createCompanionPrefsStore`, `COMPANION_MOTIONS` |
 | Hide routes | `createHideRouteMatcher`, `isCompanionHiddenRoute` |
-| Hotkeys | `parseHotkey`, `eventMatchesHotkey`, `DEFAULT_COMPANION_HOTKEY` |
 | Species | `COMPANION_SPECIES`, `getSpecies`, `signatureFor`, `speciesForLook` |
 | Engine | `CompanionEngine`, perch and portal registries |
 

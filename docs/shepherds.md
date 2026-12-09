@@ -132,7 +132,7 @@ The host chooses the specialist. The demo map is confirm → Counsel (`lawyerHat
 await counsel.goTo('#delete-dialog', { hold: true, then: 'objection' });
 ```
 
-Counsel uses `defaultPerches={false}` and `hotkey={false}` like the rest of the cast. His bubble is his own `cueText` (`This cannot be undone.`), not Gandalf's bus. Gandalf does not move. **Keep it** and **Cancel** are real buttons and call `goHome`. Elephant `stomp` is not wired. With `touchPage`, `stomp` only jiggles the perch. It does not confirm.
+Counsel uses `defaultPerches={false}` like the rest of the cast. His bubble is his own `cueText` (`This cannot be undone.`), not Gandalf's bus. Gandalf does not move. **Keep it** and **Cancel** are real buttons and call `goHome`. Elephant `stomp` is not wired. With `touchPage`, `stomp` only jiggles the perch. It does not confirm.
 
 ## Wizard and one remembered place
 

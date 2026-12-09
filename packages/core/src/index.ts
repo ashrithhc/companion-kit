@@ -210,7 +210,6 @@ export {
   type BirdAnchor,
   type ClickReaction,
   type EngineElements,
-  type EngineHotkeyOptions,
   type PerchName,
 } from './engine.js';
 
@@ -259,21 +258,3 @@ export {
   type HideRouteMatcher,
   type HideRoutePatterns,
 } from './hide-routes.js';
-
-export {
-  competesForDefaultHotkey,
-  DEFAULT_COMPANION_HOTKEY,
-  dispatchCompanionHotkey,
-  eventMatchesHotkey,
-  isEditableKeyboardTarget,
-  parseHotkey,
-  pickDefaultHotkeyTarget,
-  registerCompanionHotkey,
-  resetCompanionHotkeysForTests,
-  resolveCompanionHotkeyMount,
-  type CompanionHotkeyMount,
-  type HotkeyDispatchEvent,
-  type HotkeyEventLike,
-  type HotkeyMountCandidate,
-  type HotkeyParts,
-} from './hotkeys.js';

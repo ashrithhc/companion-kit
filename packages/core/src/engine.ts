@@ -8,7 +8,6 @@ import { CROUCH_MS, clamp, LAND_MS, nextFacing, type Point } from './flight.js';
 import { type CompanionAct, isLoopAct, type LoopAct, ONE_SHOT_ACT_MS, ONE_SHOT_ACTS, type OneShotAct } from './acts.js';
 import { claimPerchSlot, perchSlotOffset, releasePerchSlot } from './cast.js';
 import type { TravelOpts } from './controller.js';
-import { registerCompanionHotkey } from './hotkeys.js';
 import { planTrip, samplePace } from './locomotion.js';
 import {
   buildPerchRegistry,
@@ -72,22 +71,7 @@ export type EngineElements = {
 
 export type BirdAnchor = { feet: Point; box: DOMRect };
 
-export type EngineHotkeyOptions = {
-  /** Primary shortcut chord (default `mod+shift+m`). Pass `false` to opt out. */
-  hotkey?: string | false;
-  /** Extra chords keyed by any host label; values are chord strings. */
-  hotkeys?: Record<string, string>;
-  /** Prefer this companion for the default chord when multiple engines are mounted. */
-  primary?: boolean;
-  /** Tie-breaker for default chord ownership when no engine is marked `primary`. Default true. */
-  defaultPerches?: boolean;
-  /** Optional live check (e.g. return false while quiet). */
-  isHotkeyLive?: () => boolean;
-  /** Override the default click mirror (`bird.focus(); bird.click()`). */
-  onHotkey?: () => void;
-};
-
-type Options = EngineHotkeyOptions & {
+type Options = {
   corner: CompanionCorner;
   motion: CompanionMotion;
   /** Override / extend kit perch definitions (ids must match `elements.perches`). */
@@ -182,8 +166,6 @@ const FOLLOW_SPEED = 0.45;
 /** Minimum gap between the companion box and the viewport's left, right and top edges. */
 const EDGE_PX = 4;
 
-let nextEngineId = 1;
-
 function normalizeElements(els: EngineElements): {
   bird: HTMLElement;
   rig: SVGGElement;
@@ -259,9 +241,6 @@ export class CompanionEngine {
   private resizeObserver: ResizeObserver | null = null;
   private observedEl: HTMLElement | null = null;
   private dragging = false;
-  private readonly engineId = `cp-engine-${nextEngineId++}`;
-  private hotkeyOpts: EngineHotkeyOptions = {};
-  private unsubHotkey: (() => void) | null = null;
 
   constructor(els: EngineElements, opts: Options) {
     const normalized = normalizeElements(els);
@@ -296,21 +275,11 @@ export class CompanionEngine {
     this.claimCurrentPerch();
     this.snap();
     this.applyMotion();
-    this.setHotkeys({
-      hotkey: opts.hotkey,
-      hotkeys: opts.hotkeys,
-      primary: opts.primary,
-      defaultPerches: opts.defaultPerches,
-      isHotkeyLive: opts.isHotkeyLive,
-      onHotkey: opts.onHotkey,
-    });
   }
 
   destroy() {
     this.destroyed = true;
     this.token++;
-    this.unsubHotkey?.();
-    this.unsubHotkey = null;
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.lookRaf);
     cancelAnimationFrame(this.loopRaf);
@@ -357,39 +326,6 @@ export class CompanionEngine {
   /** Let acts touch the host page (see `touchPage`). */
   setTouchPage(on: boolean) {
     this.touchPage = on;
-  }
-
-  /**
-   * Update keyboard shortcut binding for this engine.
-   * When invoked without a custom `onHotkey`, mirrors a real user click on the
-   * companion element (`bird.focus(); bird.click()`).
-   */
-  setHotkeys(opts: EngineHotkeyOptions): void {
-    this.hotkeyOpts = opts;
-    this.unsubHotkey?.();
-    this.unsubHotkey = null;
-    if (this.destroyed) return;
-    const extraChords = Object.values(opts.hotkeys ?? {});
-    this.unsubHotkey = registerCompanionHotkey({
-      id: this.engineId,
-      primary: !!opts.primary,
-      defaultPerches: opts.defaultPerches !== false,
-      hotkey: opts.hotkey,
-      extraChords,
-      isLive: () => !this.destroyed && (opts.isHotkeyLive ? opts.isHotkeyLive() : true),
-      invoke: () => {
-        if (this.hotkeyOpts.onHotkey) {
-          this.hotkeyOpts.onHotkey();
-          return;
-        }
-        if (typeof this.bird.focus === 'function') this.bird.focus();
-        if (typeof this.bird.click === 'function') {
-          this.bird.click();
-        } else if (typeof this.bird.dispatchEvent === 'function' && typeof MouseEvent !== 'undefined') {
-          this.bird.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-        }
-      },
-    });
   }
 
   /**

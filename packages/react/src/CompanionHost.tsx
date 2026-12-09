@@ -226,28 +226,6 @@ export type CompanionHostProps = {
   /** Change this value to re-read menu items while the menu is open (e.g. live badges). */
   menuKey?: unknown;
   /**
-   * Primary keyboard shortcut for this host. Default `mod+shift+m` (Ctrl/Cmd+Shift+M)
-   * opens services the same way a click does. Pass `false` to opt out.
-   * When several mounts omit a custom chord, the `primary` host wins (else first
-   * with kit rails / first mounted). See docs/hotkeys.md.
-   */
-  hotkey?: string | false;
-  /**
-   * Extra chords keyed by host id / species / look (or any label the host picks).
-   * Values are the chords; colliding chords warn in dev and last-registered wins.
-   */
-  hotkeys?: Record<string, string>;
-  /**
-   * Mark this host as the target of the default `hotkey` when several mounts
-   * compete for `mod+shift+m`.
-   */
-  primary?: boolean;
-  /**
-   * Override the default hotkey action (focus + open services / click path).
-   * Called instead of the built-in open when the binding fires.
-   */
-  onHotkey?: () => void;
-  /**
    * Play short synthesised sounds for a few loud acts (trumpet, roar, staff
    * flare, …). Off by default; browsers only allow audio after a user gesture.
    */
@@ -414,10 +392,6 @@ export function CompanionHost({
   menuLabels = {},
   showRecent = false,
   menuKey,
-  hotkey,
-  hotkeys: hotkeysProp,
-  primary = false,
-  onHotkey,
   sounds = false,
   touchPage = false,
   memory: memoryProp = false,
@@ -665,22 +639,6 @@ export function CompanionHost({
     return elements;
   }, []);
 
-  const shownRef = useRef(shown);
-  shownRef.current = shown;
-  const quietRef = useRef(quiet);
-  quietRef.current = quiet;
-  const onHotkeyRef = useRef(onHotkey);
-  onHotkeyRef.current = onHotkey;
-  const hasOnHotkey = !!onHotkey;
-  const hotkeyPropRef = useRef(hotkey);
-  hotkeyPropRef.current = hotkey;
-  const hotkeysPropRef = useRef(hotkeysProp);
-  hotkeysPropRef.current = hotkeysProp;
-  const primaryRef = useRef(primary);
-  primaryRef.current = primary;
-  const defaultPerchesRef = useRef(defaultPerches);
-  defaultPerchesRef.current = defaultPerches;
-
   useLayoutEffect(() => {
     if (!shown) return;
     const bird = birdRef.current;
@@ -706,12 +664,6 @@ export function CompanionHost({
         onArrive: (perchId) => controllerRef.current.notify({ type: 'arrive', perchId }),
         onPerch: (perchId) => controllerRef.current.notify({ type: 'perch', perchId }),
         touchPage: touchPageRef.current,
-        hotkey: hotkeyPropRef.current,
-        hotkeys: hotkeysPropRef.current,
-        primary: primaryRef.current,
-        defaultPerches: defaultPerchesRef.current,
-        isHotkeyLive: () => shownRef.current && !quietRef.current,
-        onHotkey: onHotkeyRef.current ? () => onHotkeyRef.current?.() : undefined,
       },
     );
     engineRef.current = engine;
@@ -1063,18 +1015,6 @@ export function CompanionHost({
     },
     [],
   );
-
-  // Keep core engine hotkey binding in sync with host props.
-  useEffect(() => {
-    engineRef.current?.setHotkeys({
-      hotkey,
-      hotkeys: hotkeysProp,
-      primary,
-      defaultPerches,
-      isHotkeyLive: () => shownRef.current && !quietRef.current,
-      onHotkey: hasOnHotkey ? () => onHotkeyRef.current?.() : undefined,
-    });
-  }, [hotkey, hotkeysProp, primary, defaultPerches, hasOnHotkey, shown]);
 
   if (!shown || !prefs) return null;
 

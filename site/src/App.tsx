@@ -419,7 +419,7 @@ function Roster({ hidden, onIntroduce }: { hidden: string[]; onIntroduce: () => 
           Introduce the cast
         </button>
         <p className="roster-chord">
-          Bob opens on Ctrl/Cmd+Shift+M. Butterfly dances on Ctrl/Cmd+Shift+B (ignored while typing in a field).
+          Click any companion on the stage (or pick one from Gandalf’s catalog) to trigger its signature move.
         </p>
       </div>
       {groups.map((g) => (
@@ -719,15 +719,11 @@ export function App() {
         return (
           <CompanionHost
             key={m.id}
-            primary={isBob}
             look={m.look}
             size={isBob ? 1 : isGandalf ? Math.max(0.82, scale * 0.92) : scale}
             prefsStore={prefs[m.id]}
             controller={controllers[m.id]}
             defaultPerches={isBob}
-            hotkey={isBob ? undefined : false}
-            hotkeys={m.id === 'butterfly' ? { monarch: 'mod+shift+b' } : undefined}
-            onHotkey={m.id === 'butterfly' ? () => controllers.butterfly.play('dance') : undefined}
             perches={perches[m.id]}
             portals={isBob || isSpider ? portals : undefined}
             mode="signed-in"

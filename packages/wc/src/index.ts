@@ -66,8 +66,6 @@ export type CompanionElementConfig = {
   cuePlacement: 'corner' | 'companion';
   prefsKey: string;
   theme?: 'light' | 'dark' | 'auto';
-  primary: boolean;
-  hotkey?: string | false;
 };
 
 /** Parse `<companion-host>` attributes into a normalized config object (testable without a browser DOM). */
@@ -84,10 +82,7 @@ export function parseCompanionAttributes(attrs: Record<string, string | null | u
   const prefsKey = attrs['prefs-key']?.trim() || 'companion.wc';
   const theme =
     attrs.theme === 'light' || attrs.theme === 'dark' || attrs.theme === 'auto' ? attrs.theme : undefined;
-  const primary = attrs.primary != null && attrs.primary !== 'false';
-  const hotkey =
-    attrs.hotkey === 'false' ? false : attrs.hotkey?.trim() ? attrs.hotkey.trim() : undefined;
-  return { look, motion, corner, size, draggable, cuePlacement, prefsKey, theme, primary, hotkey };
+  return { look, motion, corner, size, draggable, cuePlacement, prefsKey, theme };
 }
 
 const BaseHTMLElement: typeof HTMLElement =
@@ -103,8 +98,6 @@ export class CompanionHostElement extends BaseHTMLElement {
     'cue-placement',
     'prefs-key',
     'theme',
-    'primary',
-    'hotkey',
   ];
 
   readonly controller: CompanionController = createCompanionController();
@@ -139,11 +132,6 @@ export class CompanionHostElement extends BaseHTMLElement {
     this.engine.setMotion(this.config.motion);
     this.engine.setCorner(this.config.corner);
     this.engine.setSpecies(speciesForLook(this.config.look).id);
-    this.engine.setHotkeys({
-      primary: this.config.primary,
-      hotkey: this.config.hotkey,
-      defaultPerches: true,
-    });
     if (this.birdEl) {
       this.birdEl.style.setProperty('--cp-size', String(this.config.size));
       this.birdEl.dataset.draggable = this.config.draggable ? 'true' : '';
@@ -229,9 +217,6 @@ export class CompanionHostElement extends BaseHTMLElement {
         motion,
         species,
         perchDefs: createDefaultPerchDefs(),
-        primary: this.config.primary,
-        hotkey: this.config.hotkey,
-        defaultPerches: true,
         onSettle: () => this.positionCue(),
         onArrive: (perchId) => {
           this.controller.notify({ type: 'arrive', perchId });

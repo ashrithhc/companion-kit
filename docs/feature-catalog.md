@@ -2,7 +2,7 @@
 
 Public surface of `@ashrithhc/companion-core` and `@ashrithhc/companion-react`, written from the package indexes. Grep this page when wiring a server or a new host.
 
-**Still / quiet.** `still` (and `prefers-reduced-motion`) skips flight and loop acts. One-shot acts do not animate; their act-end notice still fires so a script can continue. Quiet for an hour forces `still` without writing `prefs.motion`. The menu, badge, cue sentence, and storage still work. A hotkey does not fire while that host is quiet.
+**Still / quiet.** `still` (and `prefers-reduced-motion`) skips flight and loop acts. One-shot acts do not animate; their act-end notice still fires so a script can continue. Quiet for an hour forces `still` without writing `prefs.motion`. The menu, badge, cue sentence, and storage still work.
 
 Demo proof is `/demo/` unless a row says the cookbook.
 
@@ -83,7 +83,6 @@ Helpers: `mergeCompanionActs`, `resolveCue`, `isLoopAct`, `signatureFor`, `ONE_S
 | `idleMs` / `onIdle` | Inactivity cue. Demo uses 20s and quotes the section heading. | Idle act follows the sheet. |
 | `showRecent` | Recent places on long menus. | Unchanged. |
 | `menuKey` | Re-read items while open. | Unchanged. |
-| `hotkey` / `hotkeys` / `primary` / `onHotkey` | Chords. `onHotkey` replaces the open-menu default for that mount. | Does not fire while quiet. |
 | `sounds` | Short tones after a user gesture. Off by default. | Unchanged. |
 | `touchPage` | `stomp` jiggles the perch. Does not click. | Jiggle still runs if the act is requested; the act itself does not animate. |
 | `memory` / `recallText` | One remembered place. | Recall snaps. |
@@ -128,7 +127,7 @@ From `shepherds.ts`. They do not mount a host and the engine does not scan the d
 | `runStops` | Await each stop, then show its sentence. A newer tour on that controller cancels the rest. | Snaps, sentences stay in order. |
 | `firstAlert` | First `[role=alert]` or `[aria-invalid=true]`. | No motion. |
 
-## Prefs, hide routes, hotkeys, species
+## Prefs, hide routes, species
 
 | Surface | What it does | Still / quiet |
 |---|---|---|
@@ -136,10 +135,6 @@ From `shepherds.ts`. They do not mount a host and the engine does not scan the d
 | `COMPANION_MOTIONS` | `lively`, `calm`, `still`. | Reduced motion forces still in the React host. |
 | `createHideRouteMatcher` / `isCompanionHiddenRoute` | Host decides `hidden`. Empty patterns hide nothing. | Unmount, not quiet. |
 | `EXAMPLE_HIDE_ROUTE_PATTERNS` | Sample denylist. | Host must pass `hidden`. |
-| `parseHotkey` / `eventMatchesHotkey` | `mod` is Ctrl or Cmd. | Unchanged. |
-| `isEditableKeyboardTarget` | Inputs swallow chords. | Unchanged. |
-| `pickDefaultHotkeyTarget` | `hotkey={false}` opts out. `primary` wins the default chord. | Quiet mounts are skipped. |
-| `DEFAULT_COMPANION_HOTKEY` | `mod+shift+m`. | Does not fire while quiet. |
 | `COMPANION_SPECIES` / `getSpecies` / `speciesForLook` / `groupSpecies` | Looks, locomotion, signatures, followers. | Ambient motion stops. |
 | `SPECIES_RIGS` / `FOLLOWER_RIGS` | SVG. The elephant calf is a follower, not a second speaker. | Unchanged. |
 | `speciesGreeting` | Menu line per species. | Unchanged. |

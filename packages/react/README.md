@@ -17,6 +17,6 @@ See the [repo README](../../README.md), [shepherds](../../docs/shepherds.md), an
 | Shepherds | `nextInvalidControl`, `markTarget`, `runBusy`, `watchFocus`, `collectCompanionAnchors`, `runStops`, `firstAlert` |
 | Dialogue | `createDialogueSkill` — off until `enabled: true`. The UI does not call it. `endpoint` is not fetched |
 | Cast | `CompanionProvider` is optional. Do not share one provider across a cast |
-| Re-exports | Controller, cue bus, memory, quiet helpers, species, and hotkey helpers from core |
+| Re-exports | Controller, cue bus, memory, quiet helpers, and species from core |
 
 `CompanionService.run` returns the sentence to speak. Omit `href` when the row should only travel or only run.

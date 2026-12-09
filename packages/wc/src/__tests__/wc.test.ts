@@ -28,8 +28,6 @@ describe('@ashrithhc/companion-wc helpers', () => {
       cuePlacement: 'companion',
       prefsKey: 'docs.guide',
       theme: 'dark',
-      primary: false,
-      hotkey: undefined,
     });
   });
 
