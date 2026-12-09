@@ -7,17 +7,20 @@ import {
   type CompanionLook,
   type CompanionMenuItem,
   type CompanionNotice,
+  type CompanionReplyChunk,
   type CompanionService,
   type DialogueMessage,
-  COMPANION_QUIET_MS,
   CompanionHost,
   createCompanionController,
   createCompanionCueBus,
   createCompanionPrefsStore,
   createDialogueSkill,
+  quietCast,
   runStops,
+  speciesForLook,
   speciesGreeting,
-  writeCompanionQuietUntil,
+  streamDialogueReply,
+  wakeCast,
 } from '@ashrithhc/companion-react';
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { Shepherds } from './Shepherds';
@@ -27,13 +30,14 @@ const DOCS = '/companion-kit/';
 const INSTALL = 'npm i @ashrithhc/companion-core @ashrithhc/companion-react';
 
 /**
- * lead: moves around the whole stage.
- * roam: keeps to its own short route between two spots.
- * rest: sits on its seat and fidgets (calm motion).
+ * director: Gandalf on the top bar — catalog, cast intro, guided tour.
+ * guide:    Bob in the bottom-right corner — always on screen for form, save, wizard, ask.
+ * roam:     short stage routes (Spider also crawls show-me stops & landmarks).
+ * rest:     sits on its shelf seat and fidgets (calm motion).
  */
-type Role = 'lead' | 'roam' | 'rest';
+type Role = 'director' | 'guide' | 'roam' | 'rest';
 
-/** Where the member's home spot is drawn. */
+/** Where a seated member's home plank is drawn. */
 type Row = 'top' | 'mid' | 'floor';
 
 type Member = {
@@ -41,15 +45,11 @@ type Member = {
   name: string;
   look: CompanionLook;
   role: Role;
-  /** Row of its seat. Roamers whose home is a stage spot (spider, butterfly) have none. */
+  dock?: 'bar' | 'corner';
   row?: Row;
-  /** Seat width multiplier for the big ones (dragon, elephant + calf). */
   wide?: number;
-  /** Button label for the species' signature act. */
   act: string;
-  /** Stage spot ids this member travels to (roam / lead). */
   visits?: string[];
-  /** Roamers that live on a stage spot instead of a seat. */
   homeSpot?: string;
 };
 
@@ -82,27 +82,24 @@ const CAST: readonly Member[] = [
     act: 'Cheer',
     visits: ['branch'],
   },
+  { id: 'elephant', name: 'Elephant', look: 'dusty', role: 'rest', row: 'floor', wide: 2.1, act: 'Spray' },
+  // On-screen shepherds & roamers.
   {
     id: 'gandalf',
     name: 'Gandalf',
     look: 'grey',
-    role: 'lead',
-    row: 'floor',
-    wide: 1.3,
+    role: 'director',
+    dock: 'bar',
     act: 'Flare the staff',
-    visits: ['cloud', 'top-end', 'mid-end'],
   },
   {
     id: 'bob',
     name: 'Bob',
     look: 'ash',
-    role: 'roam',
-    row: 'floor',
+    role: 'guide',
+    dock: 'corner',
     act: 'Thumbs up',
-    visits: ['sign'],
   },
-  { id: 'elephant', name: 'Elephant', look: 'dusty', role: 'rest', row: 'floor', wide: 2.1, act: 'Spray' },
-  // Roamers that live on stage spots rather than seats.
   {
     id: 'spider',
     name: 'Spider',
@@ -123,11 +120,10 @@ const CAST: readonly Member[] = [
   },
 ];
 
-const LEAD = CAST.find((m) => m.role === 'lead')!;
 const ROW_LABEL: Record<Row, string> = { top: 'Top shelf', mid: 'Middle shelf', floor: 'Floor' };
 const byRow = (row: Row) => CAST.filter((m) => m.row === row);
 
-/** Draw scale for every avatar on the stage, by viewport width. */
+/** Draw scale for stage avatars by viewport width. */
 function scaleFor(width: number): number {
   if (width < 520) return 0.58;
   if (width < 1000) return 0.74;
@@ -146,7 +142,6 @@ function useStageScale(): number {
   return scale;
 }
 
-// New keys: the old tile demo saved everyone as `lively`.
 const prefs = Object.fromEntries(
   CAST.map((m) => [
     m.id,
@@ -154,7 +149,7 @@ const prefs = Object.fromEntries(
       key: `companion-kit.stage.${m.id}`,
       defaults: {
         look: m.look,
-        motion: m.role === 'rest' ? 'calm' : 'lively',
+        motion: m.role === 'rest' || m.role === 'director' || m.role === 'guide' ? 'calm' : 'lively',
         corner: 'br',
         visible: true,
       },
@@ -166,10 +161,12 @@ const controllers = Object.fromEntries(
   CAST.map((m) => [m.id, createCompanionController()]),
 ) as Record<string, CompanionController>;
 
-const leadBus: CompanionCueBus = createCompanionCueBus();
+const bobBus: CompanionCueBus = createCompanionCueBus();
+const gandalfBus: CompanionCueBus = createCompanionCueBus();
+const spiderBus: CompanionCueBus = createCompanionCueBus();
 
 const CAST_STOPS = [
-  { target: '#spot-cloud', then: 'staffFlare' as const, text: 'Up on the cloud.' },
+  { target: '#spot-cloud', then: 'staffFlare' as const, text: 'Up on the cloud.', scroll: 'if-needed' as const },
   { target: '#spot-top-end', then: 'point' as const, text: 'Along the top shelf.' },
   { target: '#spot-mid-end', then: 'point' as const, text: 'And the middle shelf.' },
 ];
@@ -193,26 +190,25 @@ function awaitSignature(controller: CompanionController): Promise<void> {
   });
 }
 
-/** Rest windows: the lead hops often; roamers take their time. */
-const REST = {
-  lead: { home: { min: 2_400, max: 4_800 }, visit: { min: 2_200, max: 4_200 } },
-  roam: { home: { min: 4_500, max: 9_000 }, visit: { min: 3_000, max: 6_000 } },
-};
+const ROAM_REST = { home: { min: 4_500, max: 9_000 }, visit: { min: 3_200, max: 6_000 } };
 
-function perchesFor(m: Member): CompanionHostPerch[] {
+function perchesFor(m: Member): CompanionHostPerch[] | undefined {
+  if (m.dock === 'corner') return undefined; // Uses kit corner perches so Bob stays on screen!
+  if (m.dock === 'bar') return [{ id: 'home', target: '#bar-gandalf', home: true }];
   const home = m.homeSpot ? `#spot-${m.homeSpot}` : `#seat-${m.id}`;
   if (m.role === 'rest') return [{ id: 'home', target: home, home: true }];
-  const rest = REST[m.role];
   return [
-    { id: 'home', target: home, home: true, restMs: rest.home },
-    ...(m.visits ?? []).map((v) => ({ id: v, target: `#spot-${v}`, restMs: rest.visit })),
+    { id: 'home', target: home, home: true, restMs: ROAM_REST.home },
+    ...(m.visits ?? []).map((v) => ({ id: v, target: `#spot-${v}`, restMs: ROAM_REST.visit })),
   ];
 }
 
-const perches = Object.fromEntries(CAST.map((m) => [m.id, perchesFor(m)])) as Record<
-  string,
-  CompanionHostPerch[]
->;
+const perches = Object.fromEntries(
+  CAST.flatMap((m) => {
+    const defs = perchesFor(m);
+    return defs ? [[m.id, defs] as const] : [];
+  }),
+) as Record<string, CompanionHostPerch[]>;
 
 function openRepo() {
   window.open(REPO, '_blank', 'noopener,noreferrer');
@@ -234,6 +230,65 @@ function menuFor(m: Member): CompanionMenuItem[] {
       kind: 'action',
       onSelect: () => controllers[m.id].play('signature'),
     },
+    { href: DOCS, label: 'Read the docs', onSelect: () => (window.location.href = DOCS) },
+    { href: REPO, label: 'Open repository', onSelect: openRepo },
+  ];
+}
+
+let catalogGen = 0;
+
+/**
+ * Gandalf's menu: all 22 built-in cast members. Picking one scrolls to and flies
+ * Gandalf beside that avatar on the UI, then triggers its signature action (spray,
+ * dance, breatheFire, gavel, …) right on arrival.
+ */
+function catalogItems(): CompanionMenuItem[] {
+  const cast = CAST.map((m) => {
+    const species = speciesForLook(m.look);
+    const away = !prefs[m.id].get().visible;
+    return {
+      id: `who-${m.id}`,
+      label: m.name,
+      hint: `${species.label} · ${m.act}`,
+      kind: 'action' as const,
+      disabled: away ? 'Hidden' : undefined,
+      onSelect: () => {
+        const ticket = ++catalogGen;
+        const intro = `${m.name}, the ${species.label.toLowerCase()}. ${m.act}.`;
+        if (m.id === 'gandalf') {
+          controllers.gandalf.play('signature');
+          gandalfBus.show({ id: 'who', text: intro });
+          return;
+        }
+        void (async () => {
+          const seatTarget =
+            m.dock === 'corner'
+              ? `.cp-member-${m.id}`
+              : m.homeSpot
+                ? `#spot-${m.homeSpot}`
+                : `#seat-${m.id}`;
+          const visit = controllers.gandalf.goTo(seatTarget, {
+            scroll: m.dock === 'corner' ? false : 'if-needed',
+            edge: 'top',
+            align: 'center',
+            offset: m.dock === 'corner' ? { x: -64, y: 56 } : { x: 46, y: 0 },
+            dwellMs: 4500,
+            then: 'point',
+          });
+          if (m.role === 'roam') {
+            await Promise.all([visit, controllers[m.id].goHome()]);
+          } else {
+            await visit;
+          }
+          if (catalogGen !== ticket) return;
+          gandalfBus.show({ id: 'who', text: intro });
+          controllers[m.id].play('signature');
+        })();
+      },
+    };
+  });
+  return [
+    ...cast,
     { href: DOCS, label: 'Read the docs', onSelect: () => (window.location.href = DOCS) },
     { href: REPO, label: 'Open repository', onSelect: openRepo },
   ];
@@ -278,7 +333,6 @@ function useHidden(): string[] {
   return hidden;
 }
 
-/** A seat: room above for the avatar, a plank it stands on, and a name tag. */
 function Seat({ m }: { m: Member }) {
   return (
     <li className={`seat seat-${m.role}`} style={{ '--k': m.wide ?? 1 } as CSSProperties}>
@@ -288,7 +342,6 @@ function Seat({ m }: { m: Member }) {
   );
 }
 
-/** An empty spot someone travels to. */
 function Spot({ id, label, portal }: { id: string; label?: string; portal?: boolean }) {
   const name = label ?? id;
   return (
@@ -305,7 +358,6 @@ function Spot({ id, label, portal }: { id: string; label?: string; portal?: bool
             }
           : {})}
       />
-      {/* Blank tag keeps the plank level with the named seats beside it. */}
       <span className="seat-name" aria-hidden="true">
         {label ?? '\u00a0'}
       </span>
@@ -331,7 +383,6 @@ function Stage({ scale }: { scale: number }) {
         </span>
       </div>
 
-      {/* The spider's lane: a beam at the top, a thread down to the floor. Kept out of the shelves so wrapping never moves it. */}
       <div className="lane" aria-hidden="true">
         <span className="sky-pad lane-beam" id="spot-beam" />
         <span className="lane-thread" />
@@ -346,12 +397,7 @@ function Stage({ scale }: { scale: number }) {
           ))}
           {row === 'top' ? <Spot id="top-end" label="Top end" portal /> : null}
           {row === 'mid' ? <Spot id="mid-end" label="Middle end" portal /> : null}
-          {row === 'floor' ? (
-            <>
-              <Spot id="sign" />
-              <Spot id="flower-b" />
-            </>
-          ) : null}
+          {row === 'floor' ? <Spot id="flower-b" /> : null}
         </ul>
       ))}
     </div>
@@ -360,9 +406,10 @@ function Stage({ scale }: { scale: number }) {
 
 function Roster({ hidden, onIntroduce }: { hidden: string[]; onIntroduce: () => void }) {
   const groups: { role: Role; title: string; note: string }[] = [
-    { role: 'lead', title: 'Lead', note: 'Moves around the whole stage' },
-    { role: 'roam', title: 'On the move', note: 'Each keeps to one short route' },
-    { role: 'rest', title: 'Resting', note: 'Sit, blink and fidget' },
+    { role: 'guide', title: 'On the page', note: 'Bob stays in the bottom-right corner for forms, saves, wizard, and ask (draggable)' },
+    { role: 'director', title: 'On the bar', note: 'Gandalf sits on the top bar for the cast catalog, cast intro, and guided tour' },
+    { role: 'roam', title: 'On the move', note: 'Spider handles landmarks & show-me stops; Parrot and Butterfly roam the stage' },
+    { role: 'rest', title: 'Resting', note: 'Sit, blink, fidget — Counsel handles consent dialogs' },
   ];
   const restoreAll = () => hidden.forEach((id) => prefs[id].set({ visible: true }));
   return (
@@ -372,8 +419,7 @@ function Roster({ hidden, onIntroduce }: { hidden: string[]; onIntroduce: () => 
           Introduce the cast
         </button>
         <p className="roster-chord">
-          Butterfly dances on Ctrl/Cmd+Shift+B, and that chord does nothing while typing in a field.
-          Gandalf still opens on Ctrl/Cmd+Shift+M.
+          Bob opens on Ctrl/Cmd+Shift+M. Butterfly dances on Ctrl/Cmd+Shift+B (ignored while typing in a field).
         </p>
       </div>
       {groups.map((g) => (
@@ -418,7 +464,9 @@ export function App() {
   const [menuKey, setMenuKey] = useState(0);
   const [portals, setPortals] = useState<CompanionHostPortal[]>([]);
   const [counselCue, setCounselCue] = useState<string | null>(null);
-  const servicesRef = useRef<() => CompanionService[]>(() => []);
+  const [conversation, setConversation] = useState<DialogueMessage[]>([]);
+  const bobServicesRef = useRef<() => CompanionService[]>(() => []);
+  const spiderServicesRef = useRef<() => CompanionService[]>(() => []);
   const askHistory = useRef<DialogueMessage[]>([]);
   const introGen = useRef(0);
 
@@ -442,49 +490,121 @@ export function App() {
     setMenuKey((n) => n + 1);
   }, []);
   const onQuietAll = useCallback((asleep: boolean) => {
-    const until = asleep ? Date.now() + COMPANION_QUIET_MS : 0;
-    for (const member of CAST) writeCompanionQuietUntil(prefs[member.id].key, until);
+    const stores = CAST.map((member) => prefs[member.id]);
+    if (asleep) quietCast(stores);
+    else wakeCast(stores);
   }, []);
 
   const introduce = () => {
     const ticket = ++introGen.current;
     const visible = CAST.filter((member) => !hidden.includes(member.id));
     void (async () => {
-      await runStops(controllers.gandalf, leadBus, CAST_STOPS);
+      await runStops(controllers.gandalf, gandalfBus, CAST_STOPS);
       if (introGen.current !== ticket) return;
       for (let i = 0; i < visible.length; i += 4) {
         if (introGen.current !== ticket) return;
         await Promise.all(visible.slice(i, i + 4).map((member) => awaitSignature(controllers[member.id])));
       }
+      if (introGen.current === ticket) void controllers.gandalf.goHome();
     })();
   };
 
   const onAsk = (query: string, ctx: CompanionAskContext) => {
+    const lower = query.toLowerCase();
     const skill = createDialogueSkill({
       enabled: true,
       endpoint: 'mock://dialogue',
       transport: {
         async send(message) {
           if (message.toLowerCase().includes('offline')) throw new Error('offline');
-          const label = ctx.serviceLabels.find((item) => item.length > 0) ?? 'Show the install line';
+          const label = ctx.serviceLabels.find((item) => item.length > 0) ?? 'Next invalid field';
           return `${ctx.pathname ?? '/demo'}: ${label}. You asked “${message}”.`;
+        },
+        async *stream(message): AsyncIterable<CompanionReplyChunk> {
+          if (message.toLowerCase().includes('offline')) throw new Error('offline');
+          const label = ctx.serviceLabels.find((item) => item.length > 0) ?? 'Next invalid field';
+          const wantsInstall = lower.includes('install') || lower.includes('npm');
+          const wantsForm = lower.includes('form') || lower.includes('email') || lower.includes('error');
+          const wantsDelete = lower.includes('delete') || lower.includes('danger');
+          const tokens = wantsInstall
+            ? ['Install both packages ', 'right here ', 'via npm.']
+            : wantsForm
+              ? ['Check the Email field ', '— Bob perches clear ', 'of the label.']
+              : wantsDelete
+                ? ['Counsel handles ', 'destructive confirm ', 'dialogs down here.']
+                : [`${ctx.pathname ?? '/demo'}: `, `${label}. `, `You asked “${message}”.`];
+          for (const token of tokens) {
+            await new Promise((r) => window.setTimeout(r, 100));
+            yield token;
+          }
+          if (wantsInstall) {
+            yield {
+              goTo: '#install',
+              mark: true,
+              act: 'point',
+              scroll: 'if-needed',
+              followUps: ['Check form error', 'Who handles delete?'],
+            };
+          } else if (wantsForm) {
+            yield {
+              goTo: '#field-email',
+              edge: 'top',
+              align: 'end',
+              mark: true,
+              hold: true,
+              act: 'point',
+              scroll: 'if-needed',
+              followUps: ['Install command'],
+            };
+          } else if (wantsDelete) {
+            yield {
+              goTo: '#consent-card',
+              edge: 'top',
+              align: 'end',
+              mark: true,
+              act: 'point',
+              scroll: 'if-needed',
+              followUps: ['Check form error'],
+            };
+          } else {
+            yield {
+              followUps: ['Check form error', 'Install command'],
+            };
+          }
         },
       },
     });
     void (async () => {
       askHistory.current = [...askHistory.current, { role: 'user', content: query }];
+      setConversation([...askHistory.current]);
       try {
-        const reply = await controllers.gandalf.whileBusy(() => skill.ask(query, askHistory.current), {
-          busy: 'work',
-          success: 'cheer',
-        });
-        askHistory.current = [...askHistory.current, { role: 'companion', content: reply }];
-        leadBus.show({ id: 'ask', text: reply });
+        const reply = await streamDialogueReply(
+          skill.stream(query, askHistory.current),
+          controllers.bob,
+          bobBus,
+          {
+            busy: 'work',
+            success: 'thumbsUp',
+            error: 'shrug',
+            pendingText: 'Checking…',
+            onFollowUp: (nextPrompt) => onAsk(nextPrompt, ctx),
+          },
+        );
+        askHistory.current = [...askHistory.current, { role: 'companion', content: reply.text }];
+        setConversation([...askHistory.current]);
       } catch {
-        leadBus.show({ id: 'ask', text: 'No reply. The line is down.' });
+        bobBus.show({ id: 'ask', text: 'No reply. The line is down.', tone: 'error' });
       }
     })();
   };
+
+  // Render on-screen shepherds last so they always draw over seated cast members during travel.
+  const orderedCast = [
+    ...CAST.filter((m) => m.id !== 'spider' && m.id !== 'gandalf' && m.id !== 'bob'),
+    CAST.find((m) => m.id === 'spider')!,
+    CAST.find((m) => m.id === 'gandalf')!,
+    CAST.find((m) => m.id === 'bob')!,
+  ];
 
   return (
     <div className="page">
@@ -492,12 +612,15 @@ export function App() {
         <a className="wordmark" href={DOCS}>
           companion-kit
         </a>
-        <nav className="topnav" aria-label="Site">
-          <a href={DOCS}>Docs</a>
-          <a href={REPO} target="_blank" rel="noreferrer">
-            GitHub
-          </a>
-        </nav>
+        <div className="topbar-right">
+          <span className="bar-perch" id="bar-gandalf" aria-hidden="true" />
+          <nav className="topnav" aria-label="Site">
+            <a href={DOCS}>Docs</a>
+            <a href={REPO} target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+          </nav>
+        </div>
       </header>
 
       <main>
@@ -525,19 +648,26 @@ export function App() {
           <div className="cast-head">
             <h2 id="cast-heading">{CAST.length} companions, one stage</h2>
             <p>
-              {LEAD.name} leads and hops all over the stage. A few others keep to short routes
-              of their own, and the rest sit on the shelves. Tap any of them to open its menu.
+              <strong>Bob</strong> stays in the bottom-right corner as your on-screen form and ask
+              shepherd. <strong>Gandalf</strong> sits on the top bar with the cast catalog and
+              guided tour. <strong>Spider</strong> crawls page landmarks, and <strong>Counsel</strong>{' '}
+              guards destructive dialogs.
             </p>
           </div>
 
           <Stage scale={scale} />
           <Roster hidden={hidden} onIntroduce={introduce} />
           <Shepherds
-            controller={controllers.gandalf}
+            bob={controllers.bob}
+            gandalf={controllers.gandalf}
+            spider={controllers.spider}
             counsel={controllers.lawyerHat}
-            bus={leadBus}
-            memoryKey={`${prefs.gandalf.key}.memory`}
-            servicesRef={servicesRef}
+            bobBus={bobBus}
+            gandalfBus={gandalfBus}
+            spiderBus={spiderBus}
+            memoryKey={`${prefs.bob.key}.memory`}
+            bobServicesRef={bobServicesRef}
+            spiderServicesRef={spiderServicesRef}
             onPathname={setPathname}
             onPortals={takePortals}
             onDanger={onDanger}
@@ -581,60 +711,94 @@ export function App() {
         </p>
       </footer>
 
-      {/* The lead renders last so it draws over the rest while it travels. */}
-      {[...CAST.filter((m) => m.role !== 'lead'), LEAD].map((m) => {
-        const lead = m.role === 'lead';
+      {orderedCast.map((m) => {
+        const isBob = m.id === 'bob';
+        const isGandalf = m.id === 'gandalf';
+        const isSpider = m.id === 'spider';
+        const isCounsel = m.id === 'lawyerHat';
         return (
           <CompanionHost
             key={m.id}
-            primary={lead}
+            primary={isBob}
             look={m.look}
-            size={lead ? scale * 1.25 : scale}
+            size={isBob ? 1 : isGandalf ? Math.max(0.82, scale * 0.92) : scale}
             prefsStore={prefs[m.id]}
             controller={controllers[m.id]}
-            defaultPerches={false}
-            hotkey={lead ? undefined : false}
+            defaultPerches={isBob}
+            hotkey={isBob ? undefined : false}
             hotkeys={m.id === 'butterfly' ? { monarch: 'mod+shift+b' } : undefined}
             onHotkey={m.id === 'butterfly' ? () => controllers.butterfly.play('dance') : undefined}
             perches={perches[m.id]}
-            portals={lead ? portals : undefined}
+            portals={isBob || isSpider ? portals : undefined}
             mode="signed-in"
-            className={lead ? 'cp-lead' : undefined}
+            className={
+              isBob || isGandalf ? `cp-lead cp-member-${m.id}` : `cp-member-${m.id}`
+            }
             greeting={speciesGreeting}
-            kitItems={['quiet', 'home', 'hide']}
-            menuLayout={lead ? 'ask' : 'sections'}
-            menuOverview={`${m.name}. ${m.act}.`}
-            menuKey={lead ? menuKey : undefined}
-            pathname={lead ? pathname : undefined}
-            getMenuItems={() => menuFor(m)}
-            getServices={lead ? () => servicesRef.current() : undefined}
+            kitItems={isBob ? ['avatar', 'quiet', 'home', 'hide'] : ['quiet', 'home', 'hide']}
+            menuLayout={isBob ? 'ask' : 'sections'}
+            menuOverview={
+              isBob
+                ? 'Bob — on-screen guide for forms, saves, wizard, and ask. Drag him to any corner.'
+                : isGandalf
+                  ? 'Gandalf — cast director & 22-avatar catalog.'
+                  : `${m.name}. ${m.act}.`
+            }
+            menuKey={isBob || isSpider || isGandalf ? menuKey : undefined}
+            pathname={isBob ? pathname : undefined}
+            getMenuItems={() => (isGandalf ? catalogItems() : menuFor(m))}
+            getServices={
+              isBob
+                ? () => bobServicesRef.current()
+                : isSpider
+                  ? () => spiderServicesRef.current()
+                  : undefined
+            }
             onNavigate={navigate}
-            onAsk={lead ? onAsk : undefined}
-            cueBus={lead ? leadBus : undefined}
-            cueText={m.id === 'lawyerHat' ? counselCue : undefined}
-            memory={lead ? true : undefined}
-            waitingCount={lead ? waiting : undefined}
-            idleMs={lead ? 20_000 : undefined}
+            onAsk={isBob ? onAsk : undefined}
+            conversation={isBob ? conversation : undefined}
+            onClearConversation={
+              isBob
+                ? () => {
+                    askHistory.current = [];
+                    setConversation([]);
+                  }
+                : undefined
+            }
+            cueBus={isBob ? bobBus : isGandalf ? gandalfBus : isSpider ? spiderBus : undefined}
+            cueText={isCounsel ? counselCue : undefined}
+            cuePlacement={isBob || isGandalf || isSpider || isCounsel ? 'companion' : 'corner'}
+            draggable={isBob || isGandalf}
+            memory={isBob ? true : undefined}
+            waitingCount={isBob ? waiting : undefined}
+            idleMs={isBob ? 20_000 : undefined}
             onIdle={
-              lead
+              isBob
                 ? () => {
                     const text = document.querySelector('[data-shepherd-heading]')?.textContent?.trim();
-                    if (text) leadBus.show({ id: 'idle', text });
+                    if (text) bobBus.show({ id: 'idle', text });
                   }
                 : undefined
             }
             acts={
-              lead
+              isBob
                 ? {
                     click: 'menu+react',
                     route: 'think',
                     idle: 'think',
-                    busy: 'pace',
-                    success: 'cheer',
-                    error: 'shake',
+                    busy: 'work',
+                    success: 'thumbsUp',
+                    error: 'shrug',
                     cue: 'none',
                   }
-                : { click: 'menu+react' }
+                : isGandalf
+                  ? {
+                      click: 'menu+react',
+                      busy: 'work',
+                      success: 'staffFlare',
+                      cue: 'none',
+                    }
+                  : { click: 'menu+react' }
             }
           />
         );

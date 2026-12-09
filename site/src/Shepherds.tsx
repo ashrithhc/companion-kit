@@ -3,26 +3,28 @@ import {
   type CompanionCueBus,
   type CompanionHostPortal,
   type CompanionService,
-  collectCompanionAnchors,
+  type TourState,
   createCompanionMemory,
+  createTour,
   firstAlert,
   markTarget,
   nextInvalidControl,
   runBusy,
   runStops,
+  useCompanionAnchors,
   watchFocus,
   type ShepherdStop,
 } from '@ashrithhc/companion-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const STEP_LABEL = ['Welcome', 'Name', 'Finish'] as const;
 
 const INSTALL_STOP: ShepherdStop[] = [
-  { target: '#install', then: 'point', text: 'Install both packages.' },
+  { target: '#install', then: 'point', text: 'Install both packages.', scroll: 'if-needed', mark: true },
 ];
 
 const SHELF_STOPS: ShepherdStop[] = [
-  { target: '#spot-cloud', then: 'staffFlare', text: 'Up on the cloud.' },
+  { target: '#spot-cloud', then: 'point', text: 'Up on the cloud.', scroll: 'if-needed' },
   { target: '#spot-top-end', then: 'point', text: 'Along the top shelf.' },
   { target: '#spot-mid-end', then: 'point', text: 'And the middle shelf.' },
 ];
@@ -36,11 +38,16 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id'];
 
 export function Shepherds({
-  controller,
+  bob,
+  gandalf,
+  spider,
   counsel,
-  bus,
+  bobBus,
+  gandalfBus,
+  spiderBus,
   memoryKey,
-  servicesRef,
+  bobServicesRef,
+  spiderServicesRef,
   onPathname,
   onPortals,
   onDanger,
@@ -48,11 +55,16 @@ export function Shepherds({
   onQuietAll,
   onMenuBump,
 }: {
-  controller: CompanionController;
+  bob: CompanionController;
+  gandalf: CompanionController;
+  spider: CompanionController;
   counsel: CompanionController;
-  bus: CompanionCueBus;
+  bobBus: CompanionCueBus;
+  gandalfBus: CompanionCueBus;
+  spiderBus: CompanionCueBus;
   memoryKey: string;
-  servicesRef: { current: () => CompanionService[] };
+  bobServicesRef: { current: () => CompanionService[] };
+  spiderServicesRef: { current: () => CompanionService[] };
   onPathname: (path: string) => void;
   onPortals: (portals: CompanionHostPortal[]) => void;
   onDanger: (open: boolean) => void;
@@ -63,35 +75,105 @@ export function Shepherds({
   const sectionRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const memory = useMemo(() => createCompanionMemory({ key: memoryKey }), [memoryKey]);
+  const tourMemory = useMemo(() => createCompanionMemory({ key: `${memoryKey}.tour` }), [memoryKey]);
+  const anchors = useCompanionAnchors();
   const [tab, setTab] = useState<TabId>('form');
   const [valid, setValid] = useState(false);
   const [alertOn, setAlertOn] = useState(true);
   const [pinned, setPinned] = useState(false);
   const [danger, setDanger] = useState(false);
   const [step, setStep] = useState(1);
+  const [tourState, setTourState] = useState<TourState>({ status: 'idle', index: -1, total: 4, step: null });
   const dangerStarted = useRef(false);
 
-  const syncValid = () => setValid(!!formRef.current?.checkValidity());
+  const guidedTour = useMemo(
+    () =>
+      createTour(
+        gandalf,
+        gandalfBus,
+        [
+          {
+            id: 'install',
+            target: '#install',
+            edge: 'top',
+            align: 'end',
+            scroll: 'if-needed',
+            then: 'point',
+            text: 'Install core + react (or @ashrithhc/companion-wc for non-React).',
+          },
+          {
+            id: 'cloud',
+            target: '#spot-cloud',
+            scroll: 'if-needed',
+            then: 'staffFlare',
+            text: '22 built-in species share one stage with 18 locomotion modes.',
+          },
+          {
+            id: 'form',
+            target: '#field-email',
+            edge: 'top',
+            align: 'end',
+            scroll: 'if-needed',
+            then: 'point',
+            text: 'Bob handles live form validation, focus following, and streaming Ask right in the corner.',
+          },
+          {
+            id: 'how',
+            target: '#how-heading',
+            scroll: 'if-needed',
+            then: 'cheer',
+            text: 'Everything stays browser-side — host owns routes, secrets, and policy.',
+          },
+        ],
+        {
+          id: 'demo-guided',
+          memory: tourMemory,
+        },
+      ),
+    [gandalf, gandalfBus, tourMemory],
+  );
+
+  useEffect(() => guidedTour.subscribe(setTourState), [guidedTour]);
+
+  const syncValid = () => {
+    const form = formRef.current;
+    if (!form) return;
+    const isNowValid = form.checkValidity();
+    setValid(isNowValid);
+    const markedEl = form.querySelector('[data-companion-mark]');
+    if (markedEl instanceof HTMLInputElement && !markedEl.validationMessage) {
+      markTarget(null);
+      if (isNowValid) {
+        bobBus.show({ id: 'invalid', text: 'All fields look good!', tone: 'success' });
+        bob.play('thumbsUp');
+      } else if (bobBus.current()?.id === 'invalid') {
+        bobBus.show({ id: 'invalid', text: 'Fixed! One more field left.', tone: 'info' });
+      }
+    }
+  };
 
   useEffect(() => {
     syncValid();
   }, []);
 
+  // Bob follows focus inside the form so he visibly assists right beside the active input.
   useEffect(() => {
-    const root = sectionRef.current;
-    if (!root) return;
-    return watchFocus(root, controller, {
+    const form = formRef.current;
+    if (!form) return;
+    return watchFocus(form, bob, {
       ignore: (el) => !!el.closest('button, a, [role="tab"]'),
+      edge: 'top',
+      align: 'end',
     });
-  }, [controller]);
+  }, [bob]);
 
-  useLayoutEffect(() => {
-    onPortals(collectCompanionAnchors(document.body).portalDefs);
-  }, [pinned, alertOn, onPortals]);
+  useEffect(() => {
+    onPortals(anchors.portalDefs);
+  }, [anchors.portalDefs, onPortals]);
 
   useEffect(() => {
     onMenuBump();
-  }, [valid, alertOn, pinned, onMenuBump]);
+  }, [valid, alertOn, pinned, anchors.services.length, onMenuBump]);
 
   useEffect(() => {
     if (!dangerStarted.current) {
@@ -104,7 +186,7 @@ export function Shepherds({
       return;
     }
     const el = document.getElementById('delete-dialog');
-    if (el) void counsel.goTo(el, { hold: true, then: 'objection' });
+    if (el) void counsel.goTo(el, { hold: true, then: 'objection', scroll: 'if-needed' });
   }, [danger, counsel, onDanger]);
 
   const showInvalid = () => {
@@ -113,7 +195,8 @@ export function Shepherds({
     const first = nextInvalidControl(form);
     if (!first) {
       markTarget(null);
-      bus.show({ id: 'invalid', text: 'The form is valid', ttlMs: 0 });
+      bobBus.show({ id: 'invalid', text: 'The form is valid', tone: 'success' });
+      bob.play('thumbsUp');
       return;
     }
     const controls = [...form.querySelectorAll('input, select, textarea')] as HTMLInputElement[];
@@ -124,107 +207,147 @@ export function Shepherds({
         : undefined;
     const target = later ?? (first as HTMLInputElement);
     markTarget(target);
-    bus.show({ id: 'invalid', text: target.validationMessage, ttlMs: 0 });
-    void controller.goTo(target, { hold: true });
+    bobBus.show({
+      id: 'invalid',
+      text: target.validationMessage,
+      ttlMs: 0,
+      tone: 'warn',
+      actions: [
+        {
+          id: 'focus-invalid',
+          label: 'Focus field',
+          dismiss: false,
+          onSelect: () => target.focus(),
+        },
+      ],
+    });
+    void bob.goTo(target, { hold: true, edge: 'top', align: 'end', scroll: 'if-needed', then: 'point' });
   };
 
   const save = async (ok: boolean) => {
     try {
       await runBusy(
-        controller,
-        bus,
-        () =>
-          new Promise<string>((resolve, reject) => {
-            window.setTimeout(() => (ok ? resolve('saved') : reject(new Error('Could not save'))), 600);
-          }),
-        { pending: 'Saving…', ok: 'Saved', fail: 'Could not save' },
+        bob,
+        bobBus,
+        async (report) => {
+          report({ label: 'Validating fields…', progress: 0.35 });
+          await new Promise<void>((r) => window.setTimeout(r, 340));
+          report({ label: 'Syncing note…', progress: 0.78 });
+          await new Promise<void>((r) => window.setTimeout(r, 360));
+          if (!ok) throw new Error('Could not save');
+          return 'saved';
+        },
+        {
+          pending: 'Saving…',
+          ok: 'Saved',
+          fail: 'Could not save',
+          target: '#shepherd-form',
+          edge: 'top',
+          align: 'end',
+          scroll: 'if-needed',
+        },
       );
     } catch {
       // The fail sentence is already on the bus.
     }
   };
 
+  const visitTogether = async () => {
+    bobBus.show({
+      id: 'collide',
+      text: 'Bob and Spider share #install side-by-side without overlapping.',
+      tone: 'info',
+    });
+    await Promise.all([
+      bob.goTo('#install', { hold: true, scroll: 'if-needed', then: 'thumbsUp' }),
+      spider.goTo('#install', { hold: true, then: 'point' }),
+    ]);
+  };
+
   const showError = async () => {
     const root = sectionRef.current;
     const alert = root ? firstAlert(root) : null;
     if (!alert) {
-      bus.show({ id: 'error', text: 'Nothing to show' });
+      spiderBus.show({ id: 'error', text: 'Nothing to show' });
       return;
     }
-    await runStops(controller, bus, [{ target: alert.element, then: 'point', text: alert.text || 'Nothing saved yet' }]);
+    markTarget(alert.element);
+    await runStops(spider, spiderBus, [
+      { target: alert.element, edge: 'top', align: 'end', scroll: 'if-needed', then: 'point', text: alert.text || 'Nothing saved yet' },
+    ]);
   };
 
   const showStart = () =>
-    runStops(controller, bus, [{ target: '#start-here', then: 'point', text: 'Add the first note' }]);
+    runStops(spider, spiderBus, [
+      { target: '#start-here', scroll: 'if-needed', mark: true, then: 'point', text: 'Add the first note' },
+    ]);
 
   const showWaiting = async () => {
     onWaiting(3);
+    bobBus.show({ id: 'waiting', text: 'Checking 3 waiting items…', ttlMs: 0, tone: 'info', progress: true });
     try {
-      await controller.whileBusy(() => new Promise<void>((resolve) => window.setTimeout(resolve, 600)));
+      await bob.whileBusy(() => new Promise<void>((resolve) => window.setTimeout(resolve, 650)));
     } catch {
       // A cancelled busy spell still clears the badge below.
     }
     onWaiting(0);
-    await controller.goTo('#note-1', { then: 'point' });
+    await bob.goTo('#note-1', { edge: 'top', align: 'end', scroll: 'if-needed', then: 'thumbsUp' });
+    bobBus.show({ id: 'waiting', text: 'All caught up — first note is ready.', tone: 'success' });
   };
 
   const goStep = (n: number) => {
     const next = Math.min(3, Math.max(1, n));
     setStep(next);
-    void runStops(controller, bus, [
-      { target: `#step-${next}`, hold: true, text: `Step ${next} of 3 — ${STEP_LABEL[next - 1]}` },
+    void runStops(bob, bobBus, [
+      {
+        target: `#step-${next}`,
+        hold: true,
+        scroll: 'if-needed',
+        mark: true,
+        then: 'point',
+        text: `Step ${next} of 3 — ${STEP_LABEL[next - 1]}`,
+      },
     ]);
   };
 
   const finishWizard = () => {
     setStep(3);
-    controller.remember({ label: 'Last step', target: '#step-3' });
-    bus.show({ id: 'wizard', text: 'Step 3 of 3 — Finish', ttlMs: 0 });
-    void controller.goTo('#step-3', { hold: true });
+    markTarget(document.getElementById('step-3'));
+    bob.remember({ label: 'Last step', target: '#step-3' });
+    bobBus.show({ id: 'wizard', text: 'Step 3 of 3 — Finish (remembered for next visit)', ttlMs: 0, tone: 'success' });
+    void bob.goTo('#step-3', { hold: true, scroll: 'if-needed', then: 'thumbsUp' });
   };
 
   const playIntro = async () => {
     const spot = memory.recall();
     if (spot?.label === 'Shelf tour') {
-      bus.show({ id: 'intro', text: 'You left off at Shelf tour' });
-      if (spot.target) await controller.goTo(spot.target, { hold: true });
+      spiderBus.show({ id: 'intro', text: 'You left off at Shelf tour' });
+      if (spot.target) await spider.goTo(spot.target, { hold: true, scroll: 'if-needed' });
       return;
     }
-    await runStops(controller, bus, SHELF_STOPS);
-    controller.remember({ label: 'Shelf tour', target: '#spot-mid-end' });
+    await runStops(spider, spiderBus, SHELF_STOPS);
+    bob.remember({ label: 'Shelf tour', target: '#spot-mid-end' });
   };
 
   const pickTab = (id: TabId) => {
     const chosen = TABS.find((item) => item.id === id)!;
     setTab(id);
     onPathname(chosen.path);
-    bus.show({ id: 'tab', text: chosen.label });
+    bobBus.show({ id: 'tab', text: `Switched to ${chosen.label}` });
   };
 
-  servicesRef.current = () => {
+  bobServicesRef.current = () => {
     const hand: CompanionService[] = [
-      {
-        id: 'show-install',
-        label: 'Show the install line',
-        keywords: ['install'],
-        onSelect: () => void runStops(controller, bus, INSTALL_STOP),
-      },
-      {
-        id: 'shelf-tour',
-        label: 'Tour the shelves',
-        keywords: ['shelf', 'tour'],
-        onSelect: () => void runStops(controller, bus, SHELF_STOPS),
-      },
       {
         id: 'next-invalid',
         label: 'Next invalid field',
-        keywords: ['invalid', 'form'],
+        keywords: ['invalid', 'form', 'email'],
         disabled: valid ? 'The form is valid' : undefined,
         onSelect: showInvalid,
       },
       {
         id: 'save',
-        label: 'Save',
+        label: 'Save note',
         keywords: ['save'],
         onSelect: () => void save(true),
       },
@@ -233,6 +356,70 @@ export function Shepherds({
         label: 'Fail the save',
         keywords: ['fail'],
         onSelect: () => void save(false),
+      },
+      {
+        id: 'copy-install',
+        label: 'Copy install line',
+        keywords: ['copy', 'clipboard', 'install'],
+        run: async () => {
+          const line = document.querySelector('#install code')?.textContent?.trim();
+          if (!line) throw new Error('Could not copy');
+          try {
+            await navigator.clipboard.writeText(line);
+          } catch {
+            throw new Error('Could not copy');
+          }
+          return 'Copied';
+        },
+      },
+      {
+        id: 'show-waiting',
+        label: 'Show waiting',
+        keywords: ['waiting', 'badge'],
+        onSelect: () => void showWaiting(),
+      },
+      {
+        id: 'guided-tour',
+        label: 'Start guided tour (Gandalf)',
+        keywords: ['guided', 'tour', 'walkthrough'],
+        onSelect: () => void guidedTour.start(),
+      },
+      {
+        id: 'visit-together',
+        label: 'Send Bob + Spider to install',
+        keywords: ['collide', 'cast', 'together'],
+        onSelect: () => void visitTogether(),
+      },
+      {
+        id: 'quiet-all',
+        label: 'Quiet everyone',
+        keywords: ['quiet'],
+        onSelect: () => onQuietAll(true),
+      },
+      {
+        id: 'wake-all',
+        label: 'Wake everyone',
+        keywords: ['wake'],
+        onSelect: () => onQuietAll(false),
+      },
+    ];
+    const taken = new Set(hand.map((item) => item.id));
+    return [...hand, ...anchors.services.filter((item) => !taken.has(item.id))];
+  };
+
+  spiderServicesRef.current = () => {
+    const hand: CompanionService[] = [
+      {
+        id: 'show-install',
+        label: 'Show the install line',
+        keywords: ['install'],
+        onSelect: () => void runStops(spider, spiderBus, INSTALL_STOP),
+      },
+      {
+        id: 'shelf-tour',
+        label: 'Tour the shelves',
+        keywords: ['shelf', 'tour'],
+        onSelect: () => void runStops(spider, spiderBus, SHELF_STOPS),
       },
       {
         id: 'show-error',
@@ -248,46 +435,12 @@ export function Shepherds({
         onSelect: () => void showStart(),
       },
       {
-        id: 'copy-install',
-        label: 'Copy install line',
-        keywords: ['copy', 'clipboard'],
-        run: async () => {
-          const line = document.querySelector('#install code')?.textContent?.trim();
-          if (!line) throw new Error('Could not copy');
-          try {
-            await navigator.clipboard.writeText(line);
-          } catch {
-            throw new Error('Could not copy');
-          }
-          return 'Copied';
-        },
-      },
-      {
-        id: 'show-waiting',
-        label: 'Show waiting',
-        keywords: ['waiting'],
-        onSelect: () => void showWaiting(),
-      },
-      {
-        id: 'quiet-all',
-        label: 'Quiet everyone',
-        keywords: ['quiet'],
-        onSelect: () => onQuietAll(true),
-      },
-      {
-        id: 'wake-all',
-        label: 'Wake everyone',
-        keywords: ['wake'],
-        onSelect: () => onQuietAll(false),
-      },
-      {
         id: 'play-intro',
         label: 'Play the intro',
         keywords: ['intro'],
         onSelect: () => void playIntro(),
       },
     ];
-    const anchors = collectCompanionAnchors(document.body);
     const taken = new Set(hand.map((item) => item.id));
     return [...hand, ...anchors.services.filter((item) => !taken.has(item.id))];
   };
@@ -299,8 +452,9 @@ export function Shepherds({
           Try shepherds
         </h2>
         <p>
-          Gandalf is the only one with this menu. Open him and type a word, or press a control
-          below. The others keep their own menus.
+          <strong>Bob</strong> (bottom-right) stays on screen to assist with the form, saves,
+          wizard, and Ask. <strong>Gandalf</strong> (top bar) leads the guided tour,{' '}
+          <strong>Spider</strong> crawls landmarks, and <strong>Counsel</strong> guards delete.
         </p>
       </div>
 
@@ -325,9 +479,11 @@ export function Shepherds({
           ref={formRef}
           className="shepherd-card"
           onSubmit={(e) => e.preventDefault()}
+          onInput={syncValid}
           onChange={syncValid}
         >
-          <h3>Form</h3>
+          <h3>Form (Bob)</h3>
+          <p className="shepherd-muted">Focus an input or press a control — Bob hops right beside the field.</p>
           <label>
             Email
             <input id="field-email" name="email" type="email" required defaultValue="not-an-email" />
@@ -350,12 +506,24 @@ export function Shepherds({
         </form>
 
         <div className="shepherd-card">
-          <h3>Tour and landmarks</h3>
+          <h3>Tours &amp; landmarks (Gandalf + Spider)</h3>
           <div className="shepherd-actions">
-            <button type="button" className="btn" onClick={() => void runStops(controller, bus, INSTALL_STOP)}>
-              Show the install line
+            <button
+              type="button"
+              className="btn btn-solid"
+              onClick={() => void (tourState.status === 'running' ? guidedTour.skip() : guidedTour.start())}
+            >
+              {tourState.status === 'running'
+                ? `Stop tour (${tourState.index + 1}/${tourState.total})`
+                : 'Start guided tour'}
             </button>
-            <button type="button" className="btn" onClick={() => void runStops(controller, bus, SHELF_STOPS)}>
+            <button type="button" className="btn" onClick={() => void visitTogether()}>
+              Send Bob + Spider
+            </button>
+            <button type="button" className="btn" onClick={() => void runStops(spider, spiderBus, INSTALL_STOP)}>
+              Show install line
+            </button>
+            <button type="button" className="btn" onClick={() => void runStops(spider, spiderBus, SHELF_STOPS)}>
               Tour the shelves
             </button>
             <button
@@ -364,7 +532,7 @@ export function Shepherds({
               aria-pressed={pinned}
               onClick={() => setPinned((on) => !on)}
             >
-              {pinned ? 'Unpin the landmark' : 'Pin a landmark'}
+              {pinned ? 'Unpin landmark' : 'Pin a landmark'}
             </button>
           </div>
           <p
@@ -378,12 +546,12 @@ export function Shepherds({
                 }
               : {})}
           >
-            {pinned ? 'Pinned note is on the menu.' : 'Pin this note to add a menu row.'}
+            {pinned ? 'Pinned note is auto-discovered on the menu.' : 'Pin this note to add a menu row.'}
           </p>
         </div>
 
         <div className="shepherd-card">
-          <h3>Notes</h3>
+          <h3>Notes (Spider + Bob)</h3>
           {alertOn ? (
             <p id="save-alert" className="shepherd-alert" role="alert">
               Nothing saved yet
@@ -403,7 +571,14 @@ export function Shepherds({
               Show where to start
             </button>
             {alertOn ? (
-              <button type="button" className="btn" onClick={() => setAlertOn(false)}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setAlertOn(false);
+                  markTarget(null);
+                }}
+              >
                 Dismiss the alert
               </button>
             ) : null}
@@ -414,7 +589,7 @@ export function Shepherds({
         </div>
 
         <div className="shepherd-card">
-          <h3>Wizard</h3>
+          <h3>Wizard (Bob)</h3>
           <ol className="wizard-steps">
             {STEP_LABEL.map((label, index) => {
               const n = index + 1;
@@ -443,7 +618,9 @@ export function Shepherds({
               className="btn"
               onClick={() => {
                 memory.forget();
-                bus.show({ id: 'forget', text: 'Forgotten.' });
+                tourMemory.forget();
+                markTarget(null);
+                bobBus.show({ id: 'forget', text: 'Forgotten.' });
               }}
             >
               Forget
@@ -451,9 +628,9 @@ export function Shepherds({
           </div>
         </div>
 
-        <div className="shepherd-card">
-          <h3>Consent and quiet</h3>
-          <p className="shepherd-muted">Counsel walks to the dialog. Gandalf stays where he is.</p>
+        <div className="shepherd-card" id="consent-card">
+          <h3>Consent and quiet (Counsel)</h3>
+          <p className="shepherd-muted">Counsel flies onto the dialog. Bob stays put.</p>
           <div className="shepherd-actions">
             <button type="button" className="btn" onClick={() => setDanger(true)}>
               Delete the note
