@@ -1,8 +1,16 @@
 'use client';
 
-import type { BirdAnchor, CompanionCorner, CompanionLook, SpeciesGroup, SpeciesId } from '@ashrithhc/companion-core';
-import { COMPANION_SPECIES, defaultLookFor, groupSpecies } from '@ashrithhc/companion-core';
+import type {
+  BirdAnchor,
+  CompanionCorner,
+  CompanionLook,
+  DialogueMessage,
+  SpeciesGroup,
+  SpeciesId,
+} from '@ashrithhc/companion-core';
+import { defaultLookFor, getSpecies, groupSpecies } from '@ashrithhc/companion-core';
 import {
+  type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -159,8 +167,10 @@ function ringPositions(anchor: BirdAnchor, corner: CompanionCorner, n: number): 
   const cx = box.left + box.width / 2;
   const cy = box.top + box.height * 0.45;
   const r = 185;
-  const from = 90;
-  const to = corner === 'bl' ? 0 : 180;
+  const isTop = corner === 'tr' || corner === 'tl';
+  const isLeft = corner === 'bl' || corner === 'tl';
+  const from = isTop ? -90 : 90;
+  const to = isLeft ? 0 : isTop ? -180 : 180;
   return Array.from({ length: n }, (_, i) => {
     const deg = n === 1 ? from : from + ((to - from) * i) / (n - 1);
     const a = (deg * Math.PI) / 180;
@@ -197,6 +207,10 @@ export function CompanionMenu({
   renderLink,
   labels: labelsProp,
   ariaLabel = 'Companion shortcuts',
+  conversation,
+  onClearConversation,
+  customRigs,
+  theme,
 }: {
   id: string;
   menuRef: RefObject<HTMLDivElement | null>;
@@ -223,6 +237,10 @@ export function CompanionMenu({
   renderLink: (props: CompanionLinkRenderProps) => ReactNode;
   labels?: CompanionMenuLabels;
   ariaLabel?: string;
+  conversation?: readonly DialogueMessage[];
+  onClearConversation?: () => void;
+  customRigs?: Record<string, ComponentType>;
+  theme?: 'light' | 'dark' | 'auto';
 }) {
   const labels = { ...DEFAULT_LABELS, ...labelsProp };
   // Avatar picker: grouped, and keyboard order follows the grouped layout.
@@ -245,13 +263,18 @@ export function CompanionMenu({
   const askRef = useRef<HTMLInputElement>(null);
   const ring = layout === 'ring' && view === 'main';
   const asking = layout === 'ask' && view === 'main' && query.trim().length > 0;
-  const name = COMPANION_SPECIES[species].label;
+  const name = getSpecies(species).label;
 
   useEffect(() => {
     setActive(0);
     onReposition();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
+
+  useEffect(() => {
+    onReposition();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, conversation?.length]);
 
   useEffect(() => () => onTyping(false), [onTyping]);
 
@@ -393,7 +416,15 @@ export function CompanionMenu({
   if (ring) {
     const spots = anchor ? ringPositions(anchor, corner, ringItems.length) : [];
     return (
-      <div ref={menuRef} id={id} role="menu" aria-label={ariaLabel} className="cp-ring" onKeyDown={onKeyDown}>
+      <div
+        ref={menuRef}
+        id={id}
+        role="menu"
+        aria-label={ariaLabel}
+        className="cp-ring"
+        data-companion-theme={theme}
+        onKeyDown={onKeyDown}
+      >
         {ringItems.map((r, i) => (
           <button
             key={r.key}
@@ -420,14 +451,17 @@ export function CompanionMenu({
     );
   }
 
+  const recentTurns = layout === 'ask' && view === 'main' && conversation?.length ? conversation.slice(-6) : null;
+
   return (
     <div
       ref={menuRef}
       className="cp-menu"
+      data-companion-theme={theme}
       style={
         pos
-          ? { position: 'fixed', zIndex: 40, width: MENU_WIDTH, top: pos.top, left: pos.left }
-          : { position: 'fixed', zIndex: 40, width: MENU_WIDTH, visibility: 'hidden', top: 0, left: 0 }
+          ? { position: 'fixed', zIndex: 46, width: MENU_WIDTH, top: pos.top, left: pos.left }
+          : { position: 'fixed', zIndex: 46, width: MENU_WIDTH, visibility: 'hidden', top: 0, left: 0 }
       }
       onKeyDown={onKeyDown}
     >
@@ -455,8 +489,8 @@ export function CompanionMenu({
                     onClick={() => onPickAvatar(sp)}
                     onMouseEnter={() => hover(idx)}
                   >
-                    <CompanionAvatar look={on ? look : defaultLookFor(sp)} size={36} />
-                    <span>{COMPANION_SPECIES[sp].label}</span>
+                    <CompanionAvatar look={on ? look : defaultLookFor(sp)} size={36} customRigs={customRigs} />
+                    <span>{getSpecies(sp).label}</span>
                   </button>
                 );
               }),
@@ -479,6 +513,31 @@ export function CompanionMenu({
         <>
           {greeting ? <p className="cp-menu-greeting">{greeting}</p> : null}
           {overview ? <p className="cp-menu-overview">{overview}</p> : null}
+          {recentTurns ? (
+            <>
+              <div className="cp-menu-thread" role="log" aria-label="Recent conversation">
+                {recentTurns.map((turn, idx) => (
+                  <div
+                    key={`${turn.role}-${idx}`}
+                    className={`cp-menu-turn cp-menu-turn-${turn.role}`}
+                  >
+                    {turn.content}
+                  </div>
+                ))}
+              </div>
+              {onClearConversation ? (
+                <div className="cp-menu-thread-foot">
+                  <button
+                    type="button"
+                    className="cp-menu-thread-clear"
+                    onClick={onClearConversation}
+                  >
+                    Clear thread
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
           {layout === 'ask' && view === 'main' ? (
             <input
               ref={askRef}

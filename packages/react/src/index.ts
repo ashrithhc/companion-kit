@@ -38,6 +38,9 @@ export {
   CompanionFollowerRig,
   CompanionRig,
   ParrotRig,
+  registerCompanionRig,
+  registerFollowerRig,
+  unregisterCompanionRig,
   COMPANION_LOOK_DEFAULT,
   COMPANION_LOOKS,
   OWL_LOOK_DEFAULT,
@@ -48,6 +51,7 @@ export {
 } from './avatar.js';
 
 export { FOLLOWER_RIGS, SPECIES_RIGS } from './rigs/index.js';
+export { loadSpeciesRig } from './rigs/lazy.js';
 
 export { COMPANION_SOUND_ACTS, playCompanionSound } from './sounds.js';
 
@@ -72,27 +76,45 @@ export {
   type CompanionHotkeyMount,
 } from './hotkeyRegistry.js';
 
-export { CompanionSettingsSection } from './CompanionSettings.js';
+export { CompanionSettingsSection, type CompanionSettingsLabels } from './CompanionSettings.js';
 
 export {
   collectCompanionAnchors,
+  createTour,
   firstAlert,
   markTarget,
   nextInvalidControl,
   runBusy,
   runStops,
+  useCompanionAnchors,
+  waitForTarget,
+  watchCompanionAnchors,
   watchFocus,
   type BusyLines,
   type CompanionAnchors,
   type ShepherdStop,
+  type TourController,
+  type TourLabels,
+  type TourOptions,
+  type TourState,
+  type TourStatus,
+  type TourStep,
+  type TourWaitMode,
 } from './shepherds.js';
 
 export {
   createDialogueSkill,
+  executeCompanionReply,
+  normalizeCompanionReply,
+  streamDialogueReply,
+  type CompanionReply,
+  type CompanionReplyChunk,
   type DialogueMessage,
   type DialogueSkill,
   type DialogueSkillOptions,
   type DialogueTransport,
+  type ExecuteReplyOptions,
+  type StreamReplyOptions,
 } from './dialogue.js';
 
 /** Re-export common core symbols so hosts can import from one place. */
@@ -105,6 +127,10 @@ export {
   COMPANION_SPECIES_IDS,
   defaultLookFor,
   getSpecies,
+  isCustomSpecies,
+  listCompanionSpecies,
+  registerCompanionSpecies,
+  unregisterCompanionSpecies,
   speciesForLook,
   speciesSize,
   signatureFor,
@@ -114,6 +140,8 @@ export {
   COMPANION_MOTIONS,
   COMPANION_PREFS_DEFAULTS,
   COMPANION_VIEWBOX,
+  claimPerchSlot,
+  computePerchPoint,
   createCompanionCueBus,
   createCompanionMemory,
   createCompanionPrefsStore,
@@ -126,13 +154,23 @@ export {
   EXAMPLE_HIDE_ROUTE_PATTERNS,
   getPortal,
   isCompanionHiddenRoute,
+  isRectInViewport,
   mergePerchDefs,
   parseCompanionPrefs,
+  perchSlotOffset,
+  quietCast,
+  releasePerchSlot,
+  wakeCast,
   type BirdAnchor,
+  type BuiltinSpeciesId,
   type ClickReaction,
+  type CompanionBusyStatus,
   type CompanionCorner,
   type CompanionCue,
+  type CompanionCueAction,
   type CompanionCueBus,
+  type CompanionCuePatch,
+  type CompanionCueTone,
   type CompanionMemory,
   type CompanionMemorySpot,
   type CompanionMotion,
@@ -142,11 +180,17 @@ export {
   type CompanionPortalDef,
   type CompanionPrefs,
   type CompanionPrefsStore,
+  type CueEventKind,
+  type CustomSpeciesDef,
   type HideRouteMatcher,
   type HideRoutePatterns,
   type OwlLook,
+  type PerchAlign,
+  type PerchEdge,
   type PerchId,
   type PortalId,
+  type TravelOpts,
+  type TravelScrollMode,
   type CompanionSpecies,
   type Locomotion,
   type SpeciesGroup,
