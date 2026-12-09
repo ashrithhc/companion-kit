@@ -6,11 +6,16 @@
 
 import { CROUCH_MS, clamp, LAND_MS, nextFacing, type Point } from './flight.js';
 import { type CompanionAct, isLoopAct, type LoopAct, ONE_SHOT_ACT_MS, ONE_SHOT_ACTS, type OneShotAct } from './acts.js';
+import { claimPerchSlot, perchSlotOffset, releasePerchSlot } from './cast.js';
+import type { TravelOpts } from './controller.js';
+import { registerCompanionHotkey } from './hotkeys.js';
 import { planTrip, samplePace } from './locomotion.js';
 import {
   buildPerchRegistry,
+  computePerchPoint,
   createDefaultPerchDefs,
   DEFAULT_HOME_PERCH_ID,
+  isRectInViewport,
   pickNextPerch,
   restDelayFor,
   setPerchShown,
@@ -67,7 +72,22 @@ export type EngineElements = {
 
 export type BirdAnchor = { feet: Point; box: DOMRect };
 
-type Options = {
+export type EngineHotkeyOptions = {
+  /** Primary shortcut chord (default `mod+shift+m`). Pass `false` to opt out. */
+  hotkey?: string | false;
+  /** Extra chords keyed by any host label; values are chord strings. */
+  hotkeys?: Record<string, string>;
+  /** Prefer this companion for the default chord when multiple engines are mounted. */
+  primary?: boolean;
+  /** Tie-breaker for default chord ownership when no engine is marked `primary`. Default true. */
+  defaultPerches?: boolean;
+  /** Optional live check (e.g. return false while quiet). */
+  isHotkeyLive?: () => boolean;
+  /** Override the default click mirror (`bird.focus(); bird.click()`). */
+  onHotkey?: () => void;
+};
+
+type Options = EngineHotkeyOptions & {
   corner: CompanionCorner;
   motion: CompanionMotion;
   /** Override / extend kit perch definitions (ids must match `elements.perches`). */
@@ -162,6 +182,8 @@ const FOLLOW_SPEED = 0.45;
 /** Minimum gap between the companion box and the viewport's left, right and top edges. */
 const EDGE_PX = 4;
 
+let nextEngineId = 1;
+
 function normalizeElements(els: EngineElements): {
   bird: HTMLElement;
   rig: SVGGElement;
@@ -211,6 +233,8 @@ export class CompanionEngine {
   private loopAct: LoopAct | null = null;
   /** Loop asked for mid-trip; starts on landing. */
   private pendingLoop: LoopAct | null = null;
+  /** One-shot asked for mid-trip; plays on landing instead of being silently dropped. */
+  private pendingOneShot: OneShotAct | null = null;
   private loopRaf = 0;
   private visitDwell = 5000;
   /** When true, a visit perch does not schedule its return-home timer. */
@@ -232,6 +256,12 @@ export class CompanionEngine {
   private followLast = 0;
   /** False until the constructor has placed the companion (no trail from the origin). */
   private placed = false;
+  private resizeObserver: ResizeObserver | null = null;
+  private observedEl: HTMLElement | null = null;
+  private dragging = false;
+  private readonly engineId = `cp-engine-${nextEngineId++}`;
+  private hotkeyOpts: EngineHotkeyOptions = {};
+  private unsubHotkey: (() => void) | null = null;
 
   constructor(els: EngineElements, opts: Options) {
     const normalized = normalizeElements(els);
@@ -263,13 +293,24 @@ export class CompanionEngine {
     document.addEventListener('visibilitychange', this.onVisibility);
     this.placed = true;
     this.applyRestForm(false);
+    this.claimCurrentPerch();
     this.snap();
     this.applyMotion();
+    this.setHotkeys({
+      hotkey: opts.hotkey,
+      hotkeys: opts.hotkeys,
+      primary: opts.primary,
+      defaultPerches: opts.defaultPerches,
+      isHotkeyLive: opts.isHotkeyLive,
+      onHotkey: opts.onHotkey,
+    });
   }
 
   destroy() {
     this.destroyed = true;
     this.token++;
+    this.unsubHotkey?.();
+    this.unsubHotkey = null;
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.lookRaf);
     cancelAnimationFrame(this.loopRaf);
@@ -277,6 +318,8 @@ export class CompanionEngine {
     for (const t of this.timers) clearTimeout(t);
     clearTimeout(this.idleTimer);
     clearTimeout(this.ambientTimer);
+    this.unobservePerch();
+    releasePerchSlot(this);
     window.removeEventListener('resize', this.onViewport);
     window.removeEventListener('scroll', this.onViewport);
     window.removeEventListener('pointermove', this.onPointer);
@@ -314,6 +357,39 @@ export class CompanionEngine {
   /** Let acts touch the host page (see `touchPage`). */
   setTouchPage(on: boolean) {
     this.touchPage = on;
+  }
+
+  /**
+   * Update keyboard shortcut binding for this engine.
+   * When invoked without a custom `onHotkey`, mirrors a real user click on the
+   * companion element (`bird.focus(); bird.click()`).
+   */
+  setHotkeys(opts: EngineHotkeyOptions): void {
+    this.hotkeyOpts = opts;
+    this.unsubHotkey?.();
+    this.unsubHotkey = null;
+    if (this.destroyed) return;
+    const extraChords = Object.values(opts.hotkeys ?? {});
+    this.unsubHotkey = registerCompanionHotkey({
+      id: this.engineId,
+      primary: !!opts.primary,
+      defaultPerches: opts.defaultPerches !== false,
+      hotkey: opts.hotkey,
+      extraChords,
+      isLive: () => !this.destroyed && (opts.isHotkeyLive ? opts.isHotkeyLive() : true),
+      invoke: () => {
+        if (this.hotkeyOpts.onHotkey) {
+          this.hotkeyOpts.onHotkey();
+          return;
+        }
+        if (typeof this.bird.focus === 'function') this.bird.focus();
+        if (typeof this.bird.click === 'function') {
+          this.bird.click();
+        } else if (typeof this.bird.dispatchEvent === 'function' && typeof MouseEvent !== 'undefined') {
+          this.bird.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        }
+      },
+    });
   }
 
   /**
@@ -416,27 +492,41 @@ export class CompanionEngine {
 
   /**
    * Perform an act. One-shots play once and idle resumes; loops (`pace`,
-   * `sleep`, `listen`) run until `stopAct()`, a trip, the menu opening, or still
-   * motion. No-op while travelling or in still mode.
+   * `sleep`, `listen`, `work`) run until `stopAct()`, a trip, the menu opening,
+   * or still motion. Still mode finishes the notice immediately; a one-shot
+   * asked for mid-trip plays on landing instead of being dropped.
    */
   play(act: CompanionAct): void {
     if (this.destroyed) return;
     if (act === 'signature') act = signatureFor(this.species.id);
     if (isLoopAct(act)) {
+      this.pendingOneShot = null;
       if (this.motion === 'still') return;
       if (this.flying) this.pendingLoop = act;
       else this.startLoop(act);
       return;
     }
-    // One-shots that will not play still finish, so a waiting script can move on.
-    if (this.motion === 'still' || this.flying) {
+    if (this.motion === 'still') {
+      this.pendingOneShot = null;
       this.onActEnd?.(act);
       return;
     }
+    if (this.flying) {
+      this.pendingLoop = null;
+      this.pendingOneShot = act;
+      return;
+    }
+    this.pendingOneShot = null;
     const hadLoop = this.stopLoop(true);
     this.clearLifeClasses();
     this.reacting = true;
     const ms = ONE_SHOT_ACT_MS[act];
+    // Bat hanging upside down hides the caped form; drop into caped form for the flare, then restore.
+    const swappedForCape = act === 'capeFlare' && this.form === 'hang' && !!this.species.restForms?.low;
+    if (swappedForCape && this.species.restForms?.low) {
+      this.setForm(this.species.restForms.low, true);
+      this.snap();
+    }
     this.pulse(`cp-act-${act}`, ms);
     this.onAct?.(act);
     if (act === 'flip') this.later(() => this.rollFace(), ms / 2);
@@ -446,6 +536,10 @@ export class CompanionEngine {
     }
     this.later(() => {
       this.reacting = false;
+      if (swappedForCape && !this.flying && !this.loopAct) {
+        this.applyRestForm(true);
+        this.snap();
+      }
       this.onActEnd?.(act);
       if (!this.paused && !this.flying && !this.loopAct) {
         this.scheduleIdle(900);
@@ -471,14 +565,16 @@ export class CompanionEngine {
   }
 
   /**
-   * Travel to an element (it becomes a temporary perch: its top edge, centred),
-   * perform `then` on arrival, and head home after `dwellMs` (default 5 s).
+   * Travel to an element (it becomes a temporary perch), perform `then` on
+   * arrival, and head home after `dwellMs` (default 5 s) unless `hold: true`.
+   * Supports `edge`, `align`, `offset`, and `scroll` (`'if-needed'` / `'smooth'`).
    */
-  async goTo(
-    target: HTMLElement,
-    opts: { then?: CompanionAct; dwellMs?: number; hold?: boolean } = {},
-  ): Promise<void> {
+  async goTo(target: HTMLElement, opts: TravelOpts = {}): Promise<void> {
     if (this.destroyed) return;
+    if (opts.scroll) {
+      await this.maybeScrollTarget(target, opts.scroll);
+      if (this.destroyed) return;
+    }
     this.visitHold = !!opts.hold;
     this.visitDwell = opts.dwellMs ?? 5000;
     this.registry.byId[VISIT_PERCH_ID] = {
@@ -486,6 +582,9 @@ export class CompanionEngine {
       home: false,
       ephemeral: false,
       restMs: { min: this.visitDwell, max: this.visitDwell },
+      edge: opts.edge,
+      align: opts.align,
+      offset: opts.offset,
       element: target,
     };
     await this.travel(VISIT_PERCH_ID);
@@ -500,13 +599,14 @@ export class CompanionEngine {
    * (or snap when still / reduced-motion) → exit swirl. Then optional `then`
    * act and home after `dwellMs` like `goTo`.
    */
-  async portalTo(
-    id: PortalId,
-    opts: { then?: CompanionAct; dwellMs?: number; hold?: boolean } = {},
-  ): Promise<void> {
+  async portalTo(id: PortalId, opts: TravelOpts = {}): Promise<void> {
     if (this.destroyed) return;
     const portal = getPortal(this.portals, id);
     if (!portal) return;
+    if (opts.scroll) {
+      await this.maybeScrollTarget(portal.element, opts.scroll);
+      if (this.destroyed) return;
+    }
     const reduced =
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const snap = this.motion === 'still' || reduced;
@@ -527,6 +627,9 @@ export class CompanionEngine {
       home: false,
       ephemeral: false,
       restMs: { min: this.visitDwell, max: this.visitDwell },
+      edge: opts.edge,
+      align: opts.align,
+      offset: opts.offset,
       element: portal.element,
     };
 
@@ -544,6 +647,58 @@ export class CompanionEngine {
       if (opts.then) this.play(opts.then);
       this.onArrive?.(VISIT_PERCH_ID);
     }
+  }
+
+  /** Start an interactive drag (pauses ambient timers and releases perch slot). */
+  beginDrag(): void {
+    if (this.destroyed) return;
+    this.dragging = true;
+    this.stopLoop(false);
+    clearTimeout(this.ambientTimer);
+    clearTimeout(this.idleTimer);
+    releasePerchSlot(this);
+    this.bird.dataset.dragging = 'true';
+  }
+
+  /** Move the companion freely during a drag (viewport coordinates of the feet). */
+  moveDrag(x: number, y: number): void {
+    if (this.destroyed || !this.dragging) return;
+    this.place(x, y, false);
+  }
+
+  /**
+   * Finish a drag: snaps to the nearest registered perch within `snapDistance` px,
+   * or falls back to the home perch (returning the nearest viewport corner so
+   * the host can persist it to `prefsStore`).
+   */
+  endDrag(snapDistance = 110): { perchId: PerchId; nearestCorner: CompanionCorner } {
+    this.dragging = false;
+    delete this.bird.dataset.dragging;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const nearestCorner: CompanionCorner =
+      this.pos.y < vh / 2
+        ? this.pos.x < vw / 2
+          ? 'tl'
+          : 'tr'
+        : this.pos.x < vw / 2
+          ? 'bl'
+          : 'br';
+
+    let bestId: PerchId | null = null;
+    let bestDist = Infinity;
+    for (const id of this.registry.ids) {
+      const p = this.perchPoint(id);
+      const d = Math.hypot(p.x - this.pos.x, p.y - this.pos.y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestId = id;
+      }
+    }
+    const target = bestId && bestDist <= snapDistance ? bestId : this.registry.homeId;
+    if (this.motion === 'still') this.land(target);
+    else void this.travel(target);
+    return { perchId: target, nearestCorner };
   }
 
   /** Head back to the home perch (e.g. after `goTo`). */
@@ -583,6 +738,7 @@ export class CompanionEngine {
     this.flying = true;
     this.reacting = false;
     this.at = name;
+    releasePerchSlot(this);
     setPerchShown(this.registry, name);
     this.clearLifeClasses();
     bird.classList.remove('cp-land', 'cp-flapping', 'cp-gliding', 'cp-flaring');
@@ -602,7 +758,12 @@ export class CompanionEngine {
     // Hide ephemeral markers for perches we're leaving; keep destination shown.
     setPerchShown(this.registry, name);
 
-    const plan = planTrip(locomotion, from, this.perchPoint(name), this.corner === 'bl' ? 1 : -1);
+    const plan = planTrip(
+      locomotion,
+      from,
+      this.perchPoint(name),
+      this.corner === 'bl' || this.corner === 'tl' ? 1 : -1,
+    );
     const upright = !!this.species.upright;
     const t0 = performance.now();
     let last = t0;
@@ -716,8 +877,8 @@ export class CompanionEngine {
 
   private restFacing(): number {
     if (this.species.upright) return 1;
-    // Face the page: art faces left, so the bottom-left corner mirrors it.
-    return this.corner === 'bl' ? -1 : 1;
+    // Face the page: art faces left, so left corners mirror it.
+    return this.corner === 'bl' || this.corner === 'tl' ? -1 : 1;
   }
 
   /**
@@ -848,14 +1009,66 @@ export class CompanionEngine {
     this.bird.dataset.face = String(next);
   }
 
+  private async maybeScrollTarget(target: HTMLElement, mode?: TravelOpts['scroll']): Promise<void> {
+    if (!mode || typeof target.scrollIntoView !== 'function' || typeof window === 'undefined') return;
+    const rect = target.getBoundingClientRect();
+    const vp = { width: window.innerWidth || 0, height: window.innerHeight || 0 };
+    if (mode === 'if-needed' && isRectInViewport(rect, vp, -24)) return;
+    const reduced =
+      this.motion === 'still' ||
+      (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    try {
+      target.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'center',
+        inline: 'nearest',
+      });
+    } catch {
+      target.scrollIntoView();
+    }
+    if (!reduced) await this.wait(180);
+  }
+
+  private unobservePerch() {
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+      this.resizeObserver = null;
+    }
+    this.observedEl = null;
+  }
+
+  private observePerch(el: HTMLElement | undefined) {
+    if (el === this.observedEl) return;
+    this.unobservePerch();
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    try {
+      const ro = new ResizeObserver(() => {
+        if (!this.destroyed && !this.flying && !this.dragging) this.snap();
+      });
+      ro.observe(el);
+      this.resizeObserver = ro;
+      this.observedEl = el;
+    } catch {
+      // Non-DOM fake elements in tests may not be observable.
+    }
+  }
+
+  private claimCurrentPerch() {
+    const p = this.perch(this.at) ?? this.perch(this.registry.homeId);
+    claimPerchSlot(this, p?.element);
+    this.observePerch(p?.element);
+  }
+
   private perch(name: PerchId): CompanionPerch | undefined {
     return this.registry.byId[name];
   }
 
   private perchPoint(name: PerchId): Point {
-    const el = this.perch(name)?.element ?? this.perch(this.registry.homeId)!.element;
-    const r = el.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + 1 };
+    const p = this.perch(name) ?? this.perch(this.registry.homeId)!;
+    const r = p.element.getBoundingClientRect();
+    const base = computePerchPoint(r, { edge: p.edge, align: p.align, offset: p.offset });
+    const slotDx = perchSlotOffset(this, p.element);
+    return slotDx ? { x: base.x + slotDx, y: base.y } : base;
   }
 
   /**
@@ -899,7 +1112,7 @@ export class CompanionEngine {
   };
 
   private snap = () => {
-    if (this.flying || this.destroyed || this.loopAct === 'pace') return;
+    if (this.flying || this.destroyed || this.dragging || this.loopAct === 'pace') return;
     const p = this.perchPoint(this.at);
     this.place(p.x, p.y, true);
     this.onSettle?.(this.anchor());
@@ -931,6 +1144,7 @@ export class CompanionEngine {
       this.visitHold = false;
     }
     this.notePerch(name);
+    this.claimCurrentPerch();
     setPerchShown(this.registry, name);
     if (this.loopAct !== 'pace' && this.pendingLoop !== 'pace') this.applyRestForm(animate);
     // Land facing the way it flew, then turn to face the page (the CSS transition animates the turn).
@@ -956,6 +1170,11 @@ export class CompanionEngine {
       const loop = this.pendingLoop;
       this.pendingLoop = null;
       if (this.motion !== 'still') this.startLoop(loop);
+    }
+    if (this.pendingOneShot && !this.loopAct) {
+      const act = this.pendingOneShot;
+      this.pendingOneShot = null;
+      this.play(act);
     }
   }
 
@@ -989,7 +1208,8 @@ export class CompanionEngine {
   }
 
   private clearLifeClasses() {
-    this.bird.classList.remove(...IDLE_CLASSES, ...REACT_CLASSES, ...ACT_CLASSES);
+    const speciesIdle = this.species.idle.map((p) => p.cls);
+    this.bird.classList.remove(...IDLE_CLASSES, ...speciesIdle, ...REACT_CLASSES, ...ACT_CLASSES);
   }
 
   private scheduleIdle(delay: number) {
@@ -1023,8 +1243,15 @@ export class CompanionEngine {
     const perch = this.perch(this.at);
     const delay = perch ? restDelayFor(perch) : restDelayFor(this.at);
     this.ambientTimer = setTimeout(() => {
-      if (this.paused || this.flying || document.visibilityState !== 'visible') return;
-      const next = pickNextPerch(this.at, this.registry);
+      if (this.paused || this.flying || this.dragging || document.visibilityState !== 'visible') return;
+      const viewport =
+        typeof window !== 'undefined'
+          ? { width: window.innerWidth || 0, height: window.innerHeight || 0 }
+          : undefined;
+      const next = pickNextPerch(this.at, this.registry, Math.random(), {
+        onlyOnScreen: true,
+        viewport,
+      });
       if (next !== this.at) void this.flyTo(next);
       else this.scheduleAmbient();
     }, delay);

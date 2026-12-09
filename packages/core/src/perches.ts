@@ -16,6 +16,18 @@ export type PerchId = string;
 /** @deprecated Prefer PerchId — kept so older call sites still type-check. */
 export type PerchName = PerchId;
 
+/** Which edge of a target element the companion lands on. Default `top`. */
+export type PerchEdge = 'top' | 'bottom' | 'left' | 'right';
+
+/** Alignment along the chosen edge. Default `center`. */
+export type PerchAlign = 'start' | 'center' | 'end';
+
+export type PerchAnchorOpts = {
+  edge?: PerchEdge;
+  align?: PerchAlign;
+  offset?: { x?: number; y?: number };
+};
+
 export type CompanionPerchDef = {
   id: PerchId;
   /** Calm/still rest place. Exactly one in a registry; default id `home`. */
@@ -27,7 +39,58 @@ export type CompanionPerchDef = {
    * Default: true when not home.
    */
   ephemeral?: boolean;
+  /** Edge of the element to land on (default `top`). */
+  edge?: PerchEdge;
+  /** Alignment along that edge (default `center`). */
+  align?: PerchAlign;
+  /** Pixel nudge applied after computing the edge/align anchor. */
+  offset?: { x?: number; y?: number };
 };
+
+/** Compute the landing point on a rect for the given edge, align, and offset. */
+export function computePerchPoint(
+  rect: { left: number; top: number; width: number; height: number },
+  opts?: PerchAnchorOpts,
+): { x: number; y: number } {
+  const edge = opts?.edge ?? 'top';
+  const align = opts?.align ?? 'center';
+  const insetX = Math.min(24, rect.width / 2);
+  const insetY = Math.min(24, rect.height / 2);
+  let x: number;
+  let y: number;
+  if (edge === 'top' || edge === 'bottom') {
+    y = edge === 'top' ? rect.top + 1 : rect.top + rect.height;
+    if (align === 'start') x = rect.left + insetX;
+    else if (align === 'end') x = rect.left + rect.width - insetX;
+    else x = rect.left + rect.width / 2;
+  } else {
+    x = edge === 'left' ? rect.left : rect.left + rect.width;
+    if (align === 'start') y = rect.top + insetY;
+    else if (align === 'end') y = rect.top + rect.height - insetY;
+    else y = rect.top + rect.height / 2;
+  }
+  return {
+    x: x + (opts?.offset?.x ?? 0),
+    y: y + (opts?.offset?.y ?? 0),
+  };
+}
+
+/** True when any meaningful part of `rect` lies within the viewport bounds. */
+export function isRectInViewport(
+  rect: { left: number; top: number; width: number; height: number },
+  viewport: { width: number; height: number },
+  margin = 0,
+): boolean {
+  if (viewport.width <= 0 || viewport.height <= 0) return true;
+  const right = rect.left + rect.width;
+  const bottom = rect.top + rect.height;
+  return (
+    bottom >= -margin &&
+    rect.top <= viewport.height + margin &&
+    right >= -margin &&
+    rect.left <= viewport.width + margin
+  );
+}
 
 /** Resolved perch: definition + live DOM element. */
 export type CompanionPerch = CompanionPerchDef & { element: HTMLElement };
@@ -162,9 +225,19 @@ export function pickNextPerch(
   at: PerchId,
   registry: PerchRegistry,
   rand: number = Math.random(),
+  opts?: { onlyOnScreen?: boolean; viewport?: { width: number; height: number } },
 ): PerchId {
   const { homeId, ids, byId } = registry;
-  const visits = ids.filter((id) => id !== homeId && byId[id]);
+  let visits = ids.filter((id) => id !== homeId && byId[id]);
+  if (opts?.onlyOnScreen && opts.viewport && opts.viewport.height > 0 && opts.viewport.width > 0) {
+    const visible = visits.filter((id) => {
+      const el = byId[id]?.element;
+      if (!el || typeof el.getBoundingClientRect !== 'function') return true;
+      return isRectInViewport(el.getBoundingClientRect(), opts.viewport!);
+    });
+    if (visible.length > 0) visits = visible;
+    else if (at === homeId) return homeId;
+  }
   if (visits.length === 0) return homeId;
 
   if (at === homeId) {

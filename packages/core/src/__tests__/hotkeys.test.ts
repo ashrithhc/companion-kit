@@ -3,11 +3,14 @@ import { describe, it } from 'node:test';
 import {
   competesForDefaultHotkey,
   DEFAULT_COMPANION_HOTKEY,
+  dispatchCompanionHotkey,
   eventMatchesHotkey,
   isEditableKeyboardTarget,
   parseHotkey,
   pickDefaultHotkeyTarget,
+  resetCompanionHotkeysForTests,
 } from '../hotkeys.js';
+import { CompanionEngine } from '../engine.js';
 
 describe('parseHotkey', () => {
   it('parses the kit default', () => {
@@ -102,5 +105,116 @@ describe('pickDefaultHotkeyTarget', () => {
     assert.equal(pickDefaultHotkeyTarget(mounts)?.id, 'd');
     assert.equal(pickDefaultHotkeyTarget(mounts.filter((m) => m.id !== 'd'))?.id, 'c');
     assert.equal(pickDefaultHotkeyTarget([{ id: 'x', hotkey: false as const }]), null);
+  });
+});
+
+describe('core CompanionEngine hotkey click mirror', () => {
+  it('matches by e.code fallback and allows toggling from .cp-menu-ask', () => {
+    const parts = parseHotkey(DEFAULT_COMPANION_HOTKEY)!;
+    assert.equal(
+      eventMatchesHotkey(
+        { key: 'µ', code: 'KeyM', ctrlKey: false, metaKey: true, altKey: false, shiftKey: true },
+        parts,
+        'meta',
+      ),
+      true,
+    );
+
+    resetCompanionHotkeysForTests();
+    const prevWin = globalThis.window;
+    const prevDoc = globalThis.document;
+    const prevCancel = globalThis.cancelAnimationFrame;
+    globalThis.cancelAnimationFrame = () => {};
+    const clicks: string[] = [];
+    const focuses: string[] = [];
+    const mkEl = (id: string) =>
+      ({
+        style: { setProperty() {}, transform: '', transition: '' },
+        dataset: {},
+        classList: { add() {}, remove() {}, toggle() { return false; }, contains() { return false; } },
+        getBoundingClientRect: () => ({ left: 40, top: 40, width: 50, height: 20, right: 90, bottom: 60, x: 40, y: 40 }),
+        offsetWidth: 64,
+        offsetHeight: 77,
+        focus: () => focuses.push(id),
+        click: () => clicks.push(id),
+      }) as unknown as HTMLElement;
+
+    globalThis.window = {
+      addEventListener() {},
+      removeEventListener() {},
+      innerWidth: 1200,
+      innerHeight: 800,
+    } as unknown as Window & typeof globalThis;
+    globalThis.document = {
+      addEventListener() {},
+      removeEventListener() {},
+      visibilityState: 'visible',
+      documentElement: { clientWidth: 1200 },
+    } as unknown as Document;
+
+    const secondary = new CompanionEngine(
+      { bird: mkEl('secondary'), rig: mkEl('rig2') as unknown as SVGGElement, perches: { home: mkEl('h2') } },
+      { corner: 'br', motion: 'still', defaultPerches: false },
+    );
+    const primary = new CompanionEngine(
+      { bird: mkEl('primary'), rig: mkEl('rig1') as unknown as SVGGElement, perches: { home: mkEl('h1') } },
+      { corner: 'br', motion: 'still', primary: true, defaultPerches: true },
+    );
+
+    try {
+      // Cmd+Shift+M on Mac mirrors focus + click on primary companion.
+      assert.equal(
+        dispatchCompanionHotkey(
+          { key: 'M', code: 'KeyM', ctrlKey: false, metaKey: true, altKey: false, shiftKey: true },
+          'meta',
+        ),
+        true,
+      );
+      assert.deepEqual(focuses, ['primary']);
+      assert.deepEqual(clicks, ['primary']);
+
+      // Regular <input> still blocks the chord.
+      assert.equal(
+        dispatchCompanionHotkey(
+          {
+            key: 'M',
+            code: 'KeyM',
+            ctrlKey: false,
+            metaKey: true,
+            altKey: false,
+            shiftKey: true,
+            target: { tagName: 'INPUT', className: 'form-field' } as unknown as EventTarget,
+          },
+          'meta',
+        ),
+        false,
+      );
+      assert.deepEqual(clicks, ['primary']);
+
+      // Companion's own ask input (.cp-menu-ask) allows toggling closed via the same chord.
+      assert.equal(
+        dispatchCompanionHotkey(
+          {
+            key: 'M',
+            code: 'KeyM',
+            ctrlKey: false,
+            metaKey: true,
+            altKey: false,
+            shiftKey: true,
+            target: { tagName: 'INPUT', className: 'cp-menu-ask' } as unknown as EventTarget,
+          },
+          'meta',
+        ),
+        true,
+      );
+      assert.deepEqual(clicks, ['primary', 'primary']);
+    } finally {
+      primary.destroy();
+      secondary.destroy();
+      resetCompanionHotkeysForTests();
+      globalThis.window = prevWin;
+      globalThis.document = prevDoc;
+      globalThis.cancelAnimationFrame = prevCancel;
+    }
   });
 });

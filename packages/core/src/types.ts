@@ -52,8 +52,20 @@ export type SpeciesLook =
   | 'rosy'
   | 'festival';
 
-/** A look id picks both the species and its colours. */
-export type CompanionLook = BirdLook | SpeciesLook;
+/** Look id — built-in or registered custom look. */
+export type CompanionLook = BirdLook | SpeciesLook | (string & {});
+
+const CUSTOM_LOOKS = new Set<string>();
+
+/** Register a custom look id so `normalizeLook` preserves it. Used by `registerCompanionSpecies`. */
+export function registerCustomLookId(id: string): void {
+  if (id) CUSTOM_LOOKS.add(id);
+}
+
+/** Unregister a custom look id. */
+export function unregisterCustomLookId(id: string): void {
+  CUSTOM_LOOKS.delete(id);
+}
 
 const SPECIES_LOOKS: ReadonlySet<string> = new Set<SpeciesLook>([
   'saffron',
@@ -132,11 +144,11 @@ export function normalizeLook(value: unknown, fallback: CompanionLook = COMPANIO
   if (value === 'midnight' || value === 'd') return 'midnight';
   if (value === 'leaf' || value === 'b') return 'leaf';
   if (value === 'lapis' || value === 'lamp' || value === 'night') return value;
-  if (typeof value === 'string' && SPECIES_LOOKS.has(value)) return value as SpeciesLook;
+  if (typeof value === 'string' && (SPECIES_LOOKS.has(value) || CUSTOM_LOOKS.has(value))) return value as CompanionLook;
   return fallback;
 }
 
-export type CompanionCorner = 'br' | 'bl';
+export type CompanionCorner = 'br' | 'bl' | 'tr' | 'tl';
 
 /**
  * lively: idles, and now and then flies among registered perches (home-biased).
@@ -154,9 +166,11 @@ export const COMPANION_MOTIONS: { id: CompanionMotion; label: string; hint: stri
 export type CompanionPrefs = {
   visible: boolean;
   corner: CompanionCorner;
-  /** Look id — parrot or owl depending on host. */
+  /** Look id — parrot, owl, any built-in species, or a registered custom look. */
   look: CompanionLook;
   motion: CompanionMotion;
+  /** Optional user sound preference (omitted by default until toggled). */
+  sounds?: boolean;
 };
 
 export const COMPANION_PREFS_DEFAULTS: CompanionPrefs = {

@@ -79,17 +79,25 @@ function mergeDefaults(defaults?: Partial<CompanionPrefs>): CompanionPrefs {
   return { ...COMPANION_PREFS_DEFAULTS, ...defaults };
 }
 
+function normalizeCorner(value: unknown, fallback: CompanionPrefs['corner']): CompanionPrefs['corner'] {
+  if (value === 'br' || value === 'bl' || value === 'tr' || value === 'tl') return value;
+  return fallback;
+}
+
 /** Parses whatever is stored, including the pre-vector shape `{ avatar: 'b' | 'd' }`. */
 export function parseCompanionPrefs(raw: unknown, defaults?: Partial<CompanionPrefs>): CompanionPrefs {
   const base = mergeDefaults(defaults);
   if (!raw || typeof raw !== 'object') return { ...base };
   const r = raw as Record<string, unknown>;
   const lookFallback: CompanionLook = base.look;
+  const sounds =
+    typeof r.sounds === 'boolean' ? r.sounds : typeof base.sounds === 'boolean' ? base.sounds : undefined;
   return {
     visible: r.visible !== false,
-    corner: r.corner === 'bl' ? 'bl' : 'br',
+    corner: normalizeCorner(r.corner, base.corner),
     look: normalizeLook(r.look ?? r.avatar, lookFallback),
     motion: r.motion === undefined ? base.motion : normalizeMotion(r.motion),
+    ...(sounds !== undefined ? { sounds } : {}),
   };
 }
 
