@@ -6,7 +6,11 @@
  */
 
 import type { CompanionActsConfig, OneShotAct } from './acts.js';
-import type { CompanionLook } from './types.js';
+import {
+  registerCustomLookId,
+  unregisterCustomLookId,
+  type CompanionLook,
+} from './types.js';
 
 /**
  * How a species travels between perches. See ./locomotion.ts.
@@ -49,7 +53,7 @@ export type Locomotion =
   | 'flit'
   | 'lumber';
 
-export type SpeciesId =
+export type BuiltinSpeciesId =
   | 'parrot'
   | 'owl'
   | 'guru'
@@ -72,6 +76,28 @@ export type SpeciesId =
   | 'wizard'
   | 'bat'
   | 'elephant';
+
+/** Species id — any built-in species or a host-registered custom species id. */
+export type SpeciesId = BuiltinSpeciesId | (string & {});
+
+/** Definition accepted by `registerCompanionSpecies` for custom host mascots. */
+export type CustomSpeciesDef = {
+  id: string;
+  label: string;
+  group?: SpeciesGroup;
+  locomotion: Locomotion;
+  looks: { id: string; label: string }[];
+  upright?: boolean;
+  size?: number;
+  idle?: IdlePulse[];
+  reactions?: ClickReaction[];
+  signature?: Exclude<OneShotAct, 'signature'>;
+  cues?: CompanionActsConfig;
+  tripRules?: TripRule[];
+  traits?: SpeciesTrait[];
+  restForms?: { high?: RestForm; low?: RestForm };
+  follower?: FollowerSpec;
+};
 
 /**
  * Click reactions. The first three are the original bird set; the rest belong
@@ -200,7 +226,7 @@ const blink = (weight: number): IdlePulse[] => [
   { cls: 'cp-blink', ms: 200, weight: weight * 0.3, double: true },
 ];
 
-export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
+export const COMPANION_SPECIES: Record<BuiltinSpeciesId, CompanionSpecies> = {
   parrot: {
     id: 'parrot',
     label: 'Parrot',
@@ -684,8 +710,8 @@ export const COMPANION_SPECIES: Record<SpeciesId, CompanionSpecies> = {
   },
 };
 
-/** Species in picker order, grouped (birds, creatures, characters, objects). */
-export const COMPANION_SPECIES_IDS: SpeciesId[] = [
+/** Built-in species in picker order, grouped (birds, creatures, characters, objects). */
+export const COMPANION_SPECIES_IDS: BuiltinSpeciesId[] = [
   'parrot',
   'owl',
   'raven',
@@ -715,20 +741,99 @@ for (const id of COMPANION_SPECIES_IDS) {
   for (const look of COMPANION_SPECIES[id].looks) LOOK_TO_SPECIES[look.id] = id;
 }
 
-/** Every known look id across all species. */
+const CUSTOM_SPECIES = new Map<string, CompanionSpecies>();
+const CUSTOM_LOOK_TO_SPECIES = new Map<string, string>();
+
+const DEFAULT_CUSTOM_IDLE: IdlePulse[] = [
+  ...blink(0.35),
+  { cls: 'cp-sway', ms: 1600, weight: 0.35 },
+  { cls: 'cp-hop', ms: 340, weight: 0.3 },
+];
+
+/**
+ * Register a custom host mascot species so it works with all 18 locomotion modes,
+ * acts, menus, perches, portals, and shepherds. Pair with `registerCompanionRig` in React
+ * (or supply custom SVG in `<companion-host>`).
+ */
+export function registerCompanionSpecies(def: CustomSpeciesDef): CompanionSpecies {
+  if (!def.id || !def.looks.length) {
+    throw new Error('companion-kit: custom species requires an id and at least one look');
+  }
+  const existing = CUSTOM_SPECIES.get(def.id);
+  if (existing) {
+    for (const l of existing.looks) {
+      CUSTOM_LOOK_TO_SPECIES.delete(l.id);
+      unregisterCustomLookId(l.id);
+    }
+  }
+  const spec: CompanionSpecies = {
+    id: def.id,
+    label: def.label,
+    group: def.group ?? 'characters',
+    locomotion: def.locomotion,
+    looks: def.looks.map((l) => ({ id: l.id as CompanionLook, label: l.label })),
+    upright: def.upright,
+    size: def.size,
+    idle: def.idle?.length ? def.idle : DEFAULT_CUSTOM_IDLE,
+    reactions: def.reactions?.length ? def.reactions : ['bounce', 'startle'],
+    signature: def.signature,
+    cues: def.cues,
+    tripRules: def.tripRules,
+    traits: def.traits,
+    restForms: def.restForms,
+    follower: def.follower,
+  };
+  CUSTOM_SPECIES.set(def.id, spec);
+  for (const l of spec.looks) {
+    CUSTOM_LOOK_TO_SPECIES.set(l.id, def.id);
+    registerCustomLookId(l.id);
+  }
+  return spec;
+}
+
+/** Remove a previously registered custom species. */
+export function unregisterCompanionSpecies(id: string): void {
+  const existing = CUSTOM_SPECIES.get(id);
+  if (!existing) return;
+  for (const l of existing.looks) {
+    CUSTOM_LOOK_TO_SPECIES.delete(l.id);
+    unregisterCustomLookId(l.id);
+  }
+  CUSTOM_SPECIES.delete(id);
+}
+
+/** True when `id` is a host-registered custom species. */
+export function isCustomSpecies(id: string): boolean {
+  return CUSTOM_SPECIES.has(id);
+}
+
+/** List every built-in and registered custom species. */
+export function listCompanionSpecies(): CompanionSpecies[] {
+  return [...COMPANION_SPECIES_IDS.map((id) => COMPANION_SPECIES[id]), ...CUSTOM_SPECIES.values()];
+}
+
+/** Every built-in look id across all built-in species. */
 export const ALL_COMPANION_LOOK_IDS: CompanionLook[] = Object.keys(LOOK_TO_SPECIES) as CompanionLook[];
 
 export function isCompanionLook(value: unknown): value is CompanionLook {
-  return typeof value === 'string' && value in LOOK_TO_SPECIES;
+  return typeof value === 'string' && (value in LOOK_TO_SPECIES || CUSTOM_LOOK_TO_SPECIES.has(value));
 }
 
 /** Species that owns a look (unknown looks fall back to parrot). */
 export function speciesForLook(look: CompanionLook | string): CompanionSpecies {
-  return COMPANION_SPECIES[LOOK_TO_SPECIES[look] ?? 'parrot'];
+  const customId = CUSTOM_LOOK_TO_SPECIES.get(look);
+  if (customId) {
+    const custom = CUSTOM_SPECIES.get(customId);
+    if (custom) return custom;
+  }
+  const id = LOOK_TO_SPECIES[look] ?? 'parrot';
+  return getSpecies(id);
 }
 
 export function getSpecies(id: SpeciesId | string): CompanionSpecies {
-  return COMPANION_SPECIES[(id in COMPANION_SPECIES ? id : 'parrot') as SpeciesId];
+  const custom = CUSTOM_SPECIES.get(id);
+  if (custom) return custom;
+  return COMPANION_SPECIES[(id in COMPANION_SPECIES ? id : 'parrot') as BuiltinSpeciesId];
 }
 
 /** Draw size of a species relative to the default companion (1 unless set). */
@@ -788,7 +893,7 @@ export function groupSpecies(
 
 /** Default (first) look of a species. */
 export function defaultLookFor(id: SpeciesId): CompanionLook {
-  return COMPANION_SPECIES[id].looks[0]!.id;
+  return getSpecies(id).looks[0]!.id;
 }
 
 /** Weighted pick from an idle catalogue (`rand` in [0, 1)). */

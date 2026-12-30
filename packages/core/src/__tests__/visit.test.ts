@@ -110,4 +110,56 @@ describe('visit hold and arrival', () => {
       delete (globalThis as { cancelAnimationFrame?: unknown }).cancelAnimationFrame;
     }
   });
+
+  it('queues a one-shot asked for mid-flight and plays it on landing', async () => {
+    const realTimeout = globalThis.setTimeout;
+    globalThis.window = {
+      addEventListener() {},
+      removeEventListener() {},
+      innerHeight: 800,
+      innerWidth: 1200,
+    } as unknown as Window & typeof globalThis;
+    globalThis.document = {
+      addEventListener() {},
+      removeEventListener() {},
+      visibilityState: 'visible',
+      documentElement: { clientWidth: 1200 },
+    } as unknown as Document;
+    globalThis.matchMedia = (() => ({ matches: false })) as unknown as typeof matchMedia;
+    globalThis.requestAnimationFrame = ((fn: FrameRequestCallback) =>
+      realTimeout(() => fn(performance.now()), 16)) as typeof requestAnimationFrame;
+    globalThis.cancelAnimationFrame = ((id: number) => {
+      clearTimeout(id);
+    }) as typeof cancelAnimationFrame;
+
+    const started: string[] = [];
+    const ended: string[] = [];
+    const home = fakeEl({ left: 80, top: 700, width: 40, height: 16 });
+    const top = fakeEl({ left: 80, top: 40, width: 40, height: 16 });
+    const engine = new CompanionEngine(
+      { bird: fakeEl(), rig: fakeEl() as unknown as SVGGElement, perches: { home, top } },
+      {
+        corner: 'br',
+        motion: 'calm',
+        onAct: (act) => started.push(act),
+        onActEnd: (act) => ended.push(act),
+      },
+    );
+
+    try {
+      const trip = engine.goTo(fakeEl({ left: 320, top: 240, width: 80, height: 24 }), { hold: true });
+      engine.play('think');
+      assert.deepEqual(started, []);
+      assert.deepEqual(ended, []);
+      await trip;
+      assert.deepEqual(started, ['think']);
+    } finally {
+      engine.destroy();
+      globalThis.window = previous.window;
+      globalThis.document = previous.document;
+      globalThis.matchMedia = previous.matchMedia;
+      delete (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame;
+      delete (globalThis as { cancelAnimationFrame?: unknown }).cancelAnimationFrame;
+    }
+  });
 });

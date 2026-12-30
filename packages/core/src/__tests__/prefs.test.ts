@@ -30,8 +30,12 @@ describe('parseCompanionPrefs', () => {
       motion: 'still',
     });
     assert.equal(parseCompanionPrefs({ motion: 'hyper' }).motion, 'lively');
-    assert.equal(parseCompanionPrefs({ corner: 'tr' }).corner, 'br');
+    assert.equal(parseCompanionPrefs({ corner: 'tr' }).corner, 'tr');
+    assert.equal(parseCompanionPrefs({ corner: 'tl' }).corner, 'tl');
+    assert.equal(parseCompanionPrefs({ corner: 'center' }).corner, 'br');
     assert.equal(parseCompanionPrefs({ look: 'rainbow' }).look, 'leaf');
+    assert.equal(parseCompanionPrefs({ sounds: true }).sounds, true);
+    assert.equal(parseCompanionPrefs({ sounds: 'loud' }).sounds, undefined);
   });
 
   it('accepts owl looks and host defaults', () => {

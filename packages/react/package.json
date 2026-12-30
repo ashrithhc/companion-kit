@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./rigs/lazy": {
+      "types": "./dist/rigs/lazy.d.ts",
+      "import": "./dist/rigs/lazy.js"
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.js",

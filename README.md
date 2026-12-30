@@ -148,23 +148,6 @@ The owl rig ("Owlet") is a round owl with a heart-shaped facial disc, scalloped 
 
 Motion: `lively` | `calm` | `still` (`prefers-reduced-motion` forces still in the React host).
 
-## Keyboard shortcuts
-
-Default **Ctrl/Cmd+Shift+M** (`mod+shift+m`) focuses the primary companion and
-opens services the same way a click does. Opt out with `hotkey={false}`; mark
-the main host `primary` in a multi-avatar cast. Details: [docs/hotkeys.md](docs/hotkeys.md).
-
-```tsx
-<CompanionHost
-  primary
-  // hotkey="mod+shift+m" // default — omit to keep it
-  // hotkey={false}       // opt out
-  hotkeys={{ guide: 'mod+shift+g' }} // optional extras
-  onHotkey={() => openServices()}    // optional override
-  …
-/>
-```
-
 ## Acts and menus
 
 Map app events to animations and let pages add their own menu items:
@@ -291,7 +274,6 @@ const bus = createCompanionCueBus();
 export function Guide({ pathname, waiting }: { pathname: string; waiting: number }) {
   return (
     <CompanionHost
-      primary
       prefsStore={prefs}
       controller={controller}
       cueBus={bus}
@@ -339,7 +321,7 @@ async function direct(save: () => Promise<void>) {
 }
 ```
 
-Longer pages: [docs/feature-catalog.md](docs/feature-catalog.md), [docs/shepherds.md](docs/shepherds.md), [docs/server-integration.md](docs/server-integration.md), [docs/page-services.md](docs/page-services.md), [docs/acts-and-menus.md](docs/acts-and-menus.md), [docs/multi-host-cast.md](docs/multi-host-cast.md), [docs/hotkeys.md](docs/hotkeys.md), [docs/portals.md](docs/portals.md), [docs/perches-and-idle-motion.md](docs/perches-and-idle-motion.md).
+Longer pages: [docs/feature-catalog.md](docs/feature-catalog.md), [docs/shepherds.md](docs/shepherds.md), [docs/server-integration.md](docs/server-integration.md), [docs/page-services.md](docs/page-services.md), [docs/acts-and-menus.md](docs/acts-and-menus.md), [docs/multi-host-cast.md](docs/multi-host-cast.md), [docs/portals.md](docs/portals.md), [docs/perches-and-idle-motion.md](docs/perches-and-idle-motion.md).
 
 Not in the kit:
 

@@ -6,7 +6,7 @@
  * `[data-companion-look]` custom properties in companion-core styles.
  */
 
-import type { ReactNode, Ref } from 'react';
+import type { ComponentType, ReactNode, Ref } from 'react';
 import {
   COMPANION_LOOK_DEFAULT,
   COMPANION_VIEWBOX,
@@ -15,6 +15,24 @@ import {
   type SpeciesId,
 } from '@ashrithhc/companion-core';
 import { FOLLOWER_RIGS, SPECIES_RIGS } from './rigs/index.js';
+
+const CUSTOM_RIGS = new Map<string, ComponentType>();
+const CUSTOM_FOLLOWER_RIGS = new Map<string, ComponentType>();
+
+/** Register a React SVG rig component for a custom species id (see `registerCompanionSpecies`). */
+export function registerCompanionRig(speciesId: string, Rig: ComponentType): void {
+  if (speciesId) CUSTOM_RIGS.set(speciesId, Rig);
+}
+
+/** Remove a previously registered custom species rig component. */
+export function unregisterCompanionRig(speciesId: string): void {
+  CUSTOM_RIGS.delete(speciesId);
+}
+
+/** Register a React SVG rig component for a custom follower id. */
+export function registerFollowerRig(followerId: string, Rig: ComponentType): void {
+  if (followerId) CUSTOM_FOLLOWER_RIGS.set(followerId, Rig);
+}
 
 export type { CompanionLook };
 export {
@@ -281,9 +299,19 @@ function OwlFlying() {
   );
 }
 
-function SpeciesArt({ species, live }: { species: SpeciesId; live: boolean }): ReactNode {
+function SpeciesArt({
+  species,
+  live,
+  customRigs,
+}: {
+  species: SpeciesId;
+  live: boolean;
+  customRigs?: Record<string, ComponentType>;
+}): ReactNode {
+  const Custom = customRigs?.[species] ?? CUSTOM_RIGS.get(species);
+  if (Custom) return <Custom />;
   if (species === 'owl') return live ? <><OwlPerched /><OwlFlying /></> : <OwlPerched />;
-  const Rig = SPECIES_RIGS[species];
+  const Rig = SPECIES_RIGS[species as keyof typeof SPECIES_RIGS];
   if (Rig) return <Rig />;
   return live ? <><ParrotPerched /><ParrotFlying /></> : <ParrotPerched />;
 }
@@ -348,7 +376,15 @@ function ActEffects() {
 }
 
 /** The live rig: all poses; `data-pose` on an ancestor picks which one shows. */
-export function CompanionRig({ look, rigRef }: { look: CompanionLook; rigRef?: Ref<SVGGElement> }) {
+export function CompanionRig({
+  look,
+  rigRef,
+  customRigs,
+}: {
+  look: CompanionLook;
+  rigRef?: Ref<SVGGElement>;
+  customRigs?: Record<string, ComponentType>;
+}) {
   const species = speciesForLook(look).id;
   return (
     <svg
@@ -361,7 +397,7 @@ export function CompanionRig({ look, rigRef }: { look: CompanionLook; rigRef?: R
     >
       <g className="cp-bird" ref={rigRef}>
         <g className="cp-act">
-          <SpeciesArt species={species} live />
+          <SpeciesArt species={species} live customRigs={customRigs} />
         </g>
       </g>
       <ActEffects />
@@ -371,7 +407,7 @@ export function CompanionRig({ look, rigRef }: { look: CompanionLook; rigRef?: R
 
 /** Art for a trailing companion (the elephant's calf), coloured by the leader's look. */
 export function CompanionFollowerRig({ look, follower }: { look: CompanionLook; follower: string }) {
-  const Rig = FOLLOWER_RIGS[follower];
+  const Rig = CUSTOM_FOLLOWER_RIGS.get(follower) ?? FOLLOWER_RIGS[follower];
   if (!Rig) return null;
   return (
     <svg
@@ -395,10 +431,12 @@ export function CompanionAvatar({
   look = COMPANION_LOOK_DEFAULT,
   size = 40,
   className = '',
+  customRigs,
 }: {
   look?: CompanionLook;
   size?: number;
   className?: string;
+  customRigs?: Record<string, ComponentType>;
 }) {
   const species = speciesForLook(look).id;
   return (
@@ -412,7 +450,7 @@ export function CompanionAvatar({
       aria-hidden="true"
       focusable="false"
     >
-      <SpeciesArt species={species} live={false} />
+      <SpeciesArt species={species} live={false} customRigs={customRigs} />
     </svg>
   );
 }

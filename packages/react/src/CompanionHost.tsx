@@ -7,6 +7,7 @@ import {
   COMPANION_SPECIES_IDS,
   type CompanionActsConfig,
   type CompanionController,
+  type CompanionCue,
   CompanionEngine,
   type CompanionCueBus,
   type CompanionLook,
@@ -17,6 +18,7 @@ import {
   type CompanionPortalDef,
   type CompanionPrefs,
   type CompanionPrefsStore,
+  type DialogueMessage,
   createCompanionController,
   createCompanionMemory,
   createCompanionPrefsStore,
@@ -42,7 +44,20 @@ import {
   speciesForLook,
   writeCompanionQuietUntil,
 } from '@ashrithhc/companion-core';
-import { type CSSProperties, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import {
   type ActionProvider,
@@ -64,7 +79,6 @@ import {
   MENU_WIDTH,
 } from './CompanionMenu.js';
 import { useCompanionContext } from './CompanionProvider.js';
-import { registerCompanionHotkey } from './hotkeyRegistry.js';
 import {
   fulfillServiceRun,
   type GetServices,
@@ -212,28 +226,6 @@ export type CompanionHostProps = {
   /** Change this value to re-read menu items while the menu is open (e.g. live badges). */
   menuKey?: unknown;
   /**
-   * Primary keyboard shortcut for this host. Default `mod+shift+m` (Ctrl/Cmd+Shift+M)
-   * opens services the same way a click does. Pass `false` to opt out.
-   * When several mounts omit a custom chord, the `primary` host wins (else first
-   * with kit rails / first mounted). See docs/hotkeys.md.
-   */
-  hotkey?: string | false;
-  /**
-   * Extra chords keyed by host id / species / look (or any label the host picks).
-   * Values are the chords; colliding chords warn in dev and last-registered wins.
-   */
-  hotkeys?: Record<string, string>;
-  /**
-   * Mark this host as the target of the default `hotkey` when several mounts
-   * compete for `mod+shift+m`.
-   */
-  primary?: boolean;
-  /**
-   * Override the default hotkey action (focus + open services / click path).
-   * Called instead of the built-in open when the binding fires.
-   */
-  onHotkey?: () => void;
-  /**
    * Play short synthesised sounds for a few loud acts (trumpet, roar, staff
    * flare, …). Off by default; browsers only allow audio after a user gesture.
    */
@@ -252,6 +244,21 @@ export type CompanionHostProps = {
   memory?: boolean | CompanionMemory;
   /** Recall bubble text. Default: `You left off at <label>`. */
   recallText?: (spot: CompanionMemorySpot) => string;
+  /**
+   * Where the cue bubble renders: `'corner'` (classic home corner) or `'companion'`
+   * (tracks the companion's current perch/target with viewport clamping). Default `'corner'`.
+   */
+  cuePlacement?: 'corner' | 'companion';
+  /** Allow dragging the companion across the viewport to snap to a perch or corner. Default false. */
+  draggable?: boolean;
+  /** Per-mount custom SVG rigs keyed by species id (complements `registerCompanionRig`). */
+  customRigs?: Record<string, ComponentType>;
+  /** Optional recent dialogue turns shown in the `ask` menu layout. */
+  conversation?: readonly DialogueMessage[];
+  /** Optional handler to clear the conversation thread from the `ask` menu. */
+  onClearConversation?: () => void;
+  /** Built-in colour theme preset (`'light' | 'dark' | 'auto'`). */
+  theme?: 'light' | 'dark' | 'auto';
 };
 
 function resolvePerchTarget(target: CompanionPerchTarget | undefined): HTMLElement | null {
@@ -287,7 +294,8 @@ function menuPosition(anchor: BirdAnchor, corner: CompanionPrefs['corner'], menu
   const gap = 6;
   const above = box.top - menuHeight - gap;
   const top = above >= 8 ? above : Math.min(box.bottom + gap, window.innerHeight - menuHeight - 8);
-  const rawLeft = corner === 'bl' ? box.left : box.right - MENU_WIDTH;
+  const isLeft = corner === 'bl' || corner === 'tl';
+  const rawLeft = isLeft ? box.left : box.right - MENU_WIDTH;
   return { top: Math.max(8, top), left: Math.max(8, Math.min(rawLeft, window.innerWidth - MENU_WIDTH - 8)) };
 }
 
@@ -384,25 +392,36 @@ export function CompanionHost({
   menuLabels = {},
   showRecent = false,
   menuKey,
-  hotkey,
-  hotkeys: hotkeysProp,
-  primary = false,
-  onHotkey,
   sounds = false,
   touchPage = false,
   memory: memoryProp = false,
   recallText,
+  cuePlacement = 'corner',
+  draggable = false,
+  customRigs,
+  conversation,
+  onClearConversation,
+  theme,
 }: CompanionHostProps) {
   const menuId = useId();
-  const hotkeyMountId = useId();
   const birdRef = useRef<HTMLButtonElement>(null);
   const rigRef = useRef<SVGGElement>(null);
   const followerRef = useRef<HTMLSpanElement>(null);
   const homeRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const cueRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<CompanionEngine | null>(null);
   const openRef = useRef(false);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+    active: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
   const perchesPropRef = useRef(perchesProp);
   perchesPropRef.current = perchesProp;
   const portalsPropRef = useRef(portalsProp);
@@ -415,12 +434,14 @@ export function CompanionHost({
   const [items, setItems] = useState<CompanionMenuItem[] | null>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [quietUntil, setQuietUntil] = useState(0);
-  const [busText, setBusText] = useState<string | null>(null);
+  const [busCue, setBusCue] = useState<CompanionCue | null>(null);
+  const [cueShowTick, setCueShowTick] = useState(0);
   const [registryTick, setRegistryTick] = useState(0);
   const reducedMotion = usePrefersReducedMotion();
   const [recallSpot, setRecallSpot] = useState<CompanionMemorySpot | null>(null);
-  const soundsRef = useRef(sounds);
-  soundsRef.current = sounds;
+  const effectiveSounds = prefs?.sounds ?? sounds;
+  const soundsRef = useRef(effectiveSounds);
+  soundsRef.current = effectiveSounds;
   const touchPageRef = useRef(touchPage);
   touchPageRef.current = touchPage;
   const pathnameRef = useRef(pathname);
@@ -454,11 +475,14 @@ export function CompanionHost({
   const heldLoopRef = useRef<LoopAct | null>(null);
 
   const perchDefs = useMemo(() => {
-    const extras: CompanionPerchDef[] = (perchesProp ?? []).map(({ id, home, restMs, ephemeral }) => ({
+    const extras: CompanionPerchDef[] = (perchesProp ?? []).map(({ id, home, restMs, ephemeral, edge, align, offset }) => ({
       id,
       home,
       restMs,
       ephemeral,
+      edge,
+      align,
+      offset,
     }));
     return mergePerchDefs(extras, defaultPerches ? createDefaultPerchDefs() : []);
   }, [perchesProp, defaultPerches]);
@@ -521,10 +545,13 @@ export function CompanionHost({
 
   useEffect(() => {
     if (cueTextProp !== undefined || !cueBus) {
-      setBusText(null);
+      setBusCue(null);
       return;
     }
-    return cueBus.subscribe((cue) => setBusText(cue?.text ?? null));
+    return cueBus.subscribe((cue, meta) => {
+      setBusCue(cue);
+      if (cue && meta?.kind !== 'update') setCueShowTick((n) => n + 1);
+    });
   }, [cueBus, cueTextProp]);
 
   const quiet = quietUntil > Date.now();
@@ -541,7 +568,12 @@ export function CompanionHost({
   const speciesInfo = speciesForLook(look);
   const species = speciesInfo.id;
   const cueControlled = cueTextProp !== undefined;
-  const activeCue = cueControlled ? (cueTextProp ?? null) : busText;
+  const activeCueObj: CompanionCue | null = cueControlled
+    ? cueTextProp
+      ? { id: 'controlled', text: cueTextProp }
+      : null
+    : busCue;
+  const activeCue = activeCueObj?.text ?? null;
   const showSpoken = useCallback(
     (text: string) => {
       const line = text.trim();
@@ -754,11 +786,27 @@ export function CompanionHost({
             const el = typeof cmd.target === 'string' ? document.querySelector(cmd.target) : cmd.target;
             if (!(el instanceof HTMLElement)) return;
             setOpen(false);
-            return engine.goTo(el, { then: cmd.then, dwellMs: cmd.dwellMs, hold: cmd.hold });
+            return engine.goTo(el, {
+              then: cmd.then,
+              dwellMs: cmd.dwellMs,
+              hold: cmd.hold,
+              edge: cmd.edge,
+              align: cmd.align,
+              offset: cmd.offset,
+              scroll: cmd.scroll,
+            });
           }
           case 'portalTo':
             setOpen(false);
-            return engine.portalTo(cmd.id, { then: cmd.then, dwellMs: cmd.dwellMs, hold: cmd.hold });
+            return engine.portalTo(cmd.id, {
+              then: cmd.then,
+              dwellMs: cmd.dwellMs,
+              hold: cmd.hold,
+              edge: cmd.edge,
+              align: cmd.align,
+              offset: cmd.offset,
+              scroll: cmd.scroll,
+            });
           case 'home':
             return engine.goHome();
           case 'remember':
@@ -866,10 +914,49 @@ export function CompanionHost({
     if (!shown) setOpen(false);
   }, [shown]);
 
-  // Cue bubble appears.
+  // Cue bubble appears (only on fresh shows, not silent streaming updates).
   useEffect(() => {
-    if (activeCue) perform(actsRef.current.cue);
-  }, [activeCue, perform]);
+    if (cueControlled) {
+      if (activeCue) perform(actsRef.current.cue);
+    } else if (cueShowTick > 0 && activeCue) {
+      perform(actsRef.current.cue);
+    }
+  }, [cueControlled, cueShowTick, activeCue, perform]);
+
+  // Keep companion-anchored cue bubbles smoothly beside the avatar during flight,
+  // pacing, dragging, and scroll without React re-renders per frame.
+  useEffect(() => {
+    if (cuePlacement !== 'companion' || (!activeCue && !recallSpot)) return;
+    let raf = 0;
+    const place = () => {
+      const node = cueRef.current;
+      const box = birdRef.current?.getBoundingClientRect();
+      if (node && box && box.width > 0) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const maxW = Math.min(268, Math.max(140, vw - 16));
+        node.style.maxWidth = `${maxW}px`;
+        const w = Math.min(node.offsetWidth || maxW, maxW);
+        const h = node.offsetHeight || 52;
+        const isLeft = cornerRef.current === 'bl' || cornerRef.current === 'tl';
+        const rawLeft = isLeft ? box.left : box.right - w;
+        const left = Math.max(8, Math.min(rawLeft, vw - w - 8));
+        const above = box.top - h - 8 >= 8 && box.bottom < vh + 40;
+        let top = above ? box.top - h - 8 : box.bottom + 8;
+        if (box.bottom < 8) top = 8;
+        else if (box.top > vh - 8) top = Math.max(8, vh - h - 8);
+        else top = Math.max(8, Math.min(top, vh - h - 8));
+        node.style.top = `${top}px`;
+        node.style.left = `${left}px`;
+        node.style.right = 'auto';
+        node.style.bottom = 'auto';
+        node.style.visibility = 'visible';
+      }
+      raf = requestAnimationFrame(place);
+    };
+    raf = requestAnimationFrame(place);
+    return () => cancelAnimationFrame(raf);
+  }, [cuePlacement, activeCue, recallSpot]);
 
   // Route change (skip the first render).
   const firstPath = useRef(true);
@@ -928,42 +1015,6 @@ export function CompanionHost({
     },
     [],
   );
-
-  // Keyboard shortcuts: register on mount, unregister on unmount.
-  const shownRef = useRef(shown);
-  shownRef.current = shown;
-  const quietRef = useRef(quiet);
-  quietRef.current = quiet;
-  const onHotkeyRef = useRef(onHotkey);
-  onHotkeyRef.current = onHotkey;
-  const extraChords = useMemo(() => Object.values(hotkeysProp ?? {}), [hotkeysProp]);
-
-  useEffect(() => {
-    return registerCompanionHotkey({
-      id: hotkeyMountId,
-      primary,
-      defaultPerches,
-      hotkey,
-      extraChords,
-      isLive: () => shownRef.current && !quietRef.current,
-      invoke: () => {
-        if (onHotkeyRef.current) {
-          onHotkeyRef.current();
-          return;
-        }
-        // Same path as avatar click → services: play the click cue and open the menu.
-        birdRef.current?.focus();
-        const { menu: opensMenu, act } = resolveCue(actsRef.current.click);
-        const engine = engineRef.current;
-        if (act === 'react') engine?.react();
-        else if (act) engine?.play(act);
-        if (opensMenu) {
-          setMenuPos(null);
-          setOpen(true);
-        }
-      },
-    });
-  }, [hotkeyMountId, primary, defaultPerches, hotkey, extraChords]);
 
   if (!shown || !prefs) return null;
 
@@ -1105,10 +1156,84 @@ export function CompanionHost({
           onClose={() => setOpen(false)}
           renderLink={renderLink}
           labels={menuLabels}
+          conversation={conversation}
+          onClearConversation={onClearConversation}
+          customRigs={customRigs}
+          theme={theme}
         />,
         document.body,
       )
     : null;
+
+  const onPointerDown = draggable
+    ? (e: ReactPointerEvent<HTMLButtonElement>) => {
+        if (e.button !== 0) return;
+        const engine = engineRef.current;
+        if (!engine) return;
+        const { feet } = engine.anchor();
+        dragStateRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          offsetX: feet.x - e.clientX,
+          offsetY: feet.y - e.clientY,
+          active: false,
+        };
+      }
+    : undefined;
+
+  const onPointerMove = draggable
+    ? (e: ReactPointerEvent<HTMLButtonElement>) => {
+        const drag = dragStateRef.current;
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        const engine = engineRef.current;
+        if (!engine) return;
+        if (!drag.active) {
+          if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+          drag.active = true;
+          suppressClickRef.current = true;
+          setOpen(false);
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // Pointer capture unavailable in synthetic events.
+          }
+          engine.beginDrag();
+        }
+        engine.moveDrag(e.clientX + drag.offsetX, e.clientY + drag.offsetY);
+      }
+    : undefined;
+
+  const finishDrag = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    dragStateRef.current = null;
+    if (!drag.active) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    const engine = engineRef.current;
+    if (!engine) return;
+    const { perchId, nearestCorner } = engine.endDrag();
+    if (defaultPerches && perchId === DEFAULT_HOME_PERCH_ID && nearestCorner !== corner) {
+      prefsStore.set({ corner: nearestCorner });
+    }
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 0);
+  };
+
+  const cornerCueStyle: CSSProperties = {
+    bottom: corner === 'br' || corner === 'bl' ? '5.5rem' : undefined,
+    top: corner === 'tr' || corner === 'tl' ? '9.5rem' : undefined,
+    right: corner === 'br' || corner === 'tr' ? '1.25rem' : undefined,
+    left: corner === 'bl' || corner === 'tl' ? '1.25rem' : undefined,
+  };
+
+  const anchoredCueStyle: CSSProperties =
+    cuePlacement === 'companion' ? { visibility: 'hidden' } : cornerCueStyle;
 
   return (
     <>
@@ -1138,7 +1263,13 @@ export function CompanionHost({
         className={className ? `cp-companion ${className}` : 'cp-companion'}
         style={sizeStyle}
         data-companion-dock=""
+        data-draggable={draggable ? 'true' : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={draggable ? finishDrag : undefined}
+        onPointerCancel={draggable ? finishDrag : undefined}
         onClick={() => {
+          if (suppressClickRef.current) return;
           const { menu: opensMenu, act } = resolveCue(actsRef.current.click);
           const engine = engineRef.current;
           if (act === 'react') engine?.react();
@@ -1150,7 +1281,7 @@ export function CompanionHost({
         }}
       >
         <span className="cp-halo" aria-hidden="true" />
-        <CompanionRig look={look} rigRef={rigRef} />
+        <CompanionRig look={look} rigRef={rigRef} customRigs={customRigs} />
         {waitingCount > 0 ? (
           <span className="cp-badge" aria-hidden="true">
             {waitingCount > 99 ? '99+' : waitingCount}
@@ -1170,16 +1301,15 @@ export function CompanionHost({
         </span>
       ) : null}
       {menu}
-      {activeCue
+      {activeCueObj
         ? createPortal(
             <div
-              className="cp-cue"
+              ref={cueRef}
+              className={cuePlacement === 'companion' ? 'cp-cue cp-cue-anchored' : 'cp-cue'}
               role="status"
-              style={{
-                bottom: corner === 'br' || corner === 'bl' ? '5.5rem' : undefined,
-                right: corner === 'br' ? '1.25rem' : undefined,
-                left: corner === 'bl' ? '1.25rem' : undefined,
-              }}
+              data-tone={activeCueObj.tone}
+              data-companion-theme={theme}
+              style={anchoredCueStyle}
             >
               {cueControlled ? (
                 onCueDismiss ? (
@@ -1197,20 +1327,63 @@ export function CompanionHost({
                   ×
                 </button>
               )}
-              <span style={{ paddingRight: cueControlled && !onCueDismiss ? 0 : 14 }}>{activeCue}</span>
+              <span className="cp-cue-body" style={{ paddingRight: cueControlled && !onCueDismiss ? 0 : 14 }}>
+                {activeCueObj.text}
+              </span>
+              {activeCueObj.progress !== undefined && activeCueObj.progress !== false ? (
+                <div
+                  className={
+                    activeCueObj.progress === true
+                      ? 'cp-cue-progress cp-cue-progress-indeterminate'
+                      : 'cp-cue-progress'
+                  }
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={
+                    typeof activeCueObj.progress === 'number'
+                      ? Math.round(Math.max(0, Math.min(1, activeCueObj.progress)) * 100)
+                      : undefined
+                  }
+                >
+                  <div
+                    className="cp-cue-progress-fill"
+                    style={
+                      typeof activeCueObj.progress === 'number'
+                        ? { width: `${Math.round(Math.max(0, Math.min(1, activeCueObj.progress)) * 100)}%` }
+                        : undefined
+                    }
+                  />
+                </div>
+              ) : null}
+              {activeCueObj.actions?.length ? (
+                <div className="cp-cue-actions">
+                  {activeCueObj.actions.map((action, idx) => (
+                    <button
+                      key={action.id ?? `${action.label}-${idx}`}
+                      type="button"
+                      className="cp-cue-action"
+                      onClick={() => {
+                        action.onSelect();
+                        if (action.dismiss !== false && !cueControlled) cueBus?.dismiss();
+                      }}
+                    >
+                      {action.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>,
             document.body,
           )
         : recallSpot
           ? createPortal(
               <div
-                className="cp-cue cp-recall"
+                ref={cueRef}
+                className={cuePlacement === 'companion' ? 'cp-cue cp-cue-anchored cp-recall' : 'cp-cue cp-recall'}
                 role="status"
-                style={{
-                  bottom: '5.5rem',
-                  right: corner === 'br' ? '1.25rem' : undefined,
-                  left: corner === 'bl' ? '1.25rem' : undefined,
-                }}
+                data-companion-theme={theme}
+                style={anchoredCueStyle}
               >
                 <button
                   type="button"

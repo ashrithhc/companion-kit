@@ -7,6 +7,8 @@ export {
   COMPANION_VIEWBOX,
   isOwlLook,
   normalizeLook,
+  registerCustomLookId,
+  unregisterCustomLookId,
   OWL_LOOK_DEFAULT,
   OWL_LOOKS,
   PARROT_FEET,
@@ -27,6 +29,10 @@ export {
   COMPANION_SPECIES_IDS,
   defaultLookFor,
   getSpecies,
+  isCustomSpecies,
+  listCompanionSpecies,
+  registerCompanionSpecies,
+  unregisterCompanionSpecies,
   speciesSize,
   signatureFor,
   locomotionFor,
@@ -35,7 +41,9 @@ export {
   isCompanionLook,
   pickIdle,
   speciesForLook,
+  type BuiltinSpeciesId,
   type CompanionSpecies,
+  type CustomSpeciesDef,
   type IdlePulse,
   type Locomotion,
   type SpeciesGroup,
@@ -90,12 +98,14 @@ export {
 
 export {
   createCompanionController,
+  type CompanionBusyStatus,
   type CompanionCommand,
   type CompanionController,
   type CompanionListener,
   type CompanionNotice,
   type CompanionTarget,
   type TravelOpts,
+  type TravelScrollMode,
   type WhileBusyOptions,
 } from './controller.js';
 
@@ -113,9 +123,62 @@ export {
 export {
   createCompanionCueBus,
   type CompanionCue,
+  type CompanionCueAction,
   type CompanionCueBus,
+  type CompanionCuePatch,
+  type CompanionCueTone,
+  type CueEventKind,
   type CueListener,
 } from './cue.js';
+
+export {
+  claimPerchSlot,
+  perchSlotOffset,
+  quietCast,
+  releasePerchSlot,
+  wakeCast,
+} from './cast.js';
+
+export {
+  collectCompanionAnchors,
+  createTour,
+  firstAlert,
+  markTarget,
+  nextInvalidControl,
+  runBusy,
+  runStops,
+  waitForTarget,
+  watchCompanionAnchors,
+  watchFocus,
+  type BusyLines,
+  type CoreAnchorPerch,
+  type CoreAnchorPortal,
+  type CoreAnchorService,
+  type CoreCompanionAnchors,
+  type ShepherdStop,
+  type TourController,
+  type TourLabels,
+  type TourOptions,
+  type TourState,
+  type TourStatus,
+  type TourStep,
+  type TourWaitMode,
+} from './shepherds.js';
+
+export {
+  createDialogueSkill,
+  executeCompanionReply,
+  normalizeCompanionReply,
+  streamDialogueReply,
+  type CompanionReply,
+  type CompanionReplyChunk,
+  type DialogueMessage,
+  type DialogueSkill,
+  type DialogueSkillOptions,
+  type DialogueTransport,
+  type ExecuteReplyOptions,
+  type StreamReplyOptions,
+} from './dialogue.js';
 
 export {
   approachPoint,
@@ -152,16 +215,21 @@ export {
 
 export {
   buildPerchRegistry,
+  computePerchPoint,
   createDefaultPerchDefs,
   DEFAULT_HOME_PERCH_ID,
   DEFAULT_PERCH_IDS,
   DEFAULT_TOP_PERCH_ID,
+  isRectInViewport,
   mergePerchDefs,
   pickNextPerch,
   restDelayFor,
   setPerchShown,
   type CompanionPerch,
   type CompanionPerchDef,
+  type PerchAlign,
+  type PerchAnchorOpts,
+  type PerchEdge,
   type PerchId,
   type PerchRegistry,
 } from './perches.js';
@@ -190,15 +258,3 @@ export {
   type HideRouteMatcher,
   type HideRoutePatterns,
 } from './hide-routes.js';
-
-export {
-  competesForDefaultHotkey,
-  DEFAULT_COMPANION_HOTKEY,
-  eventMatchesHotkey,
-  isEditableKeyboardTarget,
-  parseHotkey,
-  pickDefaultHotkeyTarget,
-  type HotkeyEventLike,
-  type HotkeyMountCandidate,
-  type HotkeyParts,
-} from './hotkeys.js';

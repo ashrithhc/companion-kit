@@ -60,10 +60,30 @@ a {
 /* Top bar */
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  padding: 1.25rem 0;
+  padding: 3.1rem 0 0.75rem;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.25rem;
+}
+
+.bar-perch {
+  display: inline-block;
+  width: 56px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--signal) 45%, var(--line));
+  margin-bottom: 2px;
 }
 
 .wordmark {
@@ -897,4 +917,11 @@ a {
   .hero {
     animation: none;
   }
+}
+
+.roster-guide .roster-dot {
+  background: #0d9488;
+}
+.roster-director .roster-dot {
+  background: var(--signal);
 }
